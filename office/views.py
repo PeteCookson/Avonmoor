@@ -49,25 +49,10 @@ from .models import (
 )
 from .mailbox import append_message_to_sent
 from .pdf import build_invoice_pdf
+from .branches import BRANCH_META
 
 
 logger = logging.getLogger(__name__)
-
-BRANCH_META = {
-    BusinessBranch.GARDEN: {
-        'label': 'Garden & Property',
-        'short_label': 'Garden',
-        'work_label': 'Work log',
-        'record_label': 'Record work',
-    },
-    BusinessBranch.RAINWATER: {
-        'label': 'Rainwater Harvesting',
-        'short_label': 'Rainwater',
-        'work_label': 'Jobs log',
-        'record_label': 'Record job',
-    },
-}
-
 
 def _money_total(records, attribute='total'):
     return sum(
@@ -298,6 +283,7 @@ class BranchContextMixin:
         if self.branch not in BusinessBranch.values:
             raise PermissionDenied
         self.branch_meta = BRANCH_META[self.branch]
+        request.session['office_branch'] = self.branch
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):

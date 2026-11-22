@@ -161,6 +161,35 @@ class OfficeAccessTests(OfficeFixtureMixin, TestCase):
         self.assertContains(response, 'Match customer payments')
         self.assertContains(response, 'Choose branch')
 
+    def test_expense_inbox_remembers_selected_garden_branch(self):
+        self.client.force_login(self.staff)
+        self.client.get(
+            reverse('office:branch-dashboard', args=[BusinessBranch.GARDEN])
+        )
+
+        response = self.client.get(reverse('office:expense-inbox'))
+
+        self.assertContains(response, 'Office · Garden')
+        self.assertContains(response, '<summary>Work</summary>', html=True)
+        self.assertContains(response, '<summary>Billing</summary>', html=True)
+        self.assertContains(
+            response,
+            reverse(
+                'office:branch-dashboard', args=[BusinessBranch.GARDEN]
+            ),
+        )
+
+    def test_branch_selection_screen_does_not_inherit_remembered_branch(self):
+        self.client.force_login(self.staff)
+        self.client.get(
+            reverse('office:branch-dashboard', args=[BusinessBranch.GARDEN])
+        )
+
+        response = self.client.get(reverse('office:dashboard'))
+
+        self.assertContains(response, 'Choose a business branch')
+        self.assertNotContains(response, 'Office · Garden')
+
     def test_staff_login_without_next_redirects_to_office(self):
         response = self.client.post(
             reverse('login'),
