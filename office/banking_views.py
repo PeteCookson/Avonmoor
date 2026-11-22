@@ -13,6 +13,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q, Sum
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -48,6 +49,7 @@ from .forms import (
 from .models import (
     BankConnection,
     BankTransaction,
+    BusinessBranch,
     Expense,
     ExpenseImportRule,
     PaymentMatch,
@@ -111,7 +113,7 @@ def normalise_receipt_image(content):
 
 
 def expense_inbox_redirect(status):
-    if status not in {'review', 'recorded', 'excluded', 'all'}:
+    if status not in {'review', 'recorded', 'excluded'}:
         status = 'review'
     return redirect(f'{reverse("office:expense-inbox")}?status={status}')
 
@@ -174,7 +176,7 @@ class ExpenseInboxView(OfficeAccessMixin, View):
             .select_related('expense_record', 'ignored_by')[:500]
         )
         status = request.GET.get('status', 'review')
-        if status not in {'review', 'recorded', 'excluded', 'all'}:
+        if status not in {'review', 'recorded', 'excluded'}:
             status = 'review'
 
         def transaction_state(bank_transaction):
@@ -187,28 +189,59 @@ class ExpenseInboxView(OfficeAccessMixin, View):
         for bank_transaction in outgoing:
             bank_transaction.expense_state = transaction_state(bank_transaction)
             bank_transaction.fuel_excluded = False
-        counts = {
-            state: sum(
-                transaction.expense_state == state for transaction in outgoing
-            )
-            for state in ('review', 'recorded', 'excluded')
-        }
-        transactions = (
-            outgoing
-            if status == 'all'
-            else [
-                transaction
-                for transaction in outgoing
-                if transaction.expense_state == status
-            ]
+        review_count = sum(
+            transaction.expense_state == 'review' for transaction in outgoing
         )
+        excluded_count = sum(
+            transaction.expense_state == 'excluded' for transaction in outgoing
+        )
+        transactions = [
+            transaction
+            for transaction in outgoing
+            if transaction.expense_state == status
+        ] if status != 'recorded' else []
+
+        expenses = Expense.objects.select_related(
+            'employee',
+            'property',
+            'property__customer',
+            'bank_transaction',
+        )
+        selected_branch = request.session.get('office_branch')
+        if selected_branch in BusinessBranch.values:
+            expenses = expenses.filter(
+                Q(branch=selected_branch) | Q(branch=Expense.Branch.SHARED)
+            )
+
+        recorded_count = expenses.filter(voided_at__isnull=True).count()
+        expense_status = request.GET.get('expense_status', 'active')
+        if expense_status == 'void':
+            expenses = expenses.filter(voided_at__isnull=False)
+        elif expense_status == 'all':
+            pass
+        else:
+            expense_status = 'active'
+            expenses = expenses.filter(voided_at__isnull=True)
+        category = request.GET.get('category', '')
+        if category in Expense.Category.values:
+            expenses = expenses.filter(category=category)
+        else:
+            category = ''
+        expense_total = expenses.aggregate(total=Sum('amount'))['total'] or 0
         return render(
             request,
             self.template_name,
             {
                 'transactions': transactions,
+                'expenses': expenses[:500] if status == 'recorded' else [],
                 'status_filter': status,
-                **{f'{key}_count': value for key, value in counts.items()},
+                'review_count': review_count,
+                'recorded_count': recorded_count,
+                'excluded_count': excluded_count,
+                'expense_status': expense_status,
+                'selected_category': category,
+                'expense_categories': Expense.Category.choices,
+                'expense_total': expense_total,
             },
         )
 
@@ -313,7 +346,7 @@ class BankExpenseReviewView(OfficeAccessMixin, View):
                     request,
                     'Expense recorded from Monzo without changing the bank transaction.',
                 )
-                return redirect('office:expense-inbox')
+                return expense_inbox_redirect('recorded')
         return render(
             request,
             self.template_name,

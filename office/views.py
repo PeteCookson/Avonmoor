@@ -840,7 +840,7 @@ class ExpenseCreateView(BranchContextMixin, OfficeAccessMixin, CreateView):
         return context
 
     def get_success_url(self):
-        return self.branch_reverse('expense-list')
+        return f'{reverse("office:expense-inbox")}?status=recorded'
 
 
 class ExpenseUpdateView(BranchContextMixin, OfficeAccessMixin, UpdateView):
@@ -867,7 +867,7 @@ class ExpenseUpdateView(BranchContextMixin, OfficeAccessMixin, UpdateView):
         return context
 
     def get_success_url(self):
-        return self.branch_reverse('expense-list')
+        return f'{reverse("office:expense-inbox")}?status=recorded'
 
 
 class SharedExpenseUpdateView(OfficeAccessMixin, UpdateView):
@@ -919,7 +919,7 @@ class ExpenseVoidView(BranchContextMixin, OwnerOnlyMixin, View):
                 request,
                 'Expense voided. It remains in the audit trail and CSV export.',
             )
-        return redirect('office:expense-list', branch=self.branch)
+        return redirect(f'{reverse("office:expense-inbox")}?status=recorded')
 
 
 class InvoiceListView(BranchContextMixin, OfficeAccessMixin, ListView):

@@ -148,7 +148,8 @@ class OfficeAccessTests(OfficeFixtureMixin, TestCase):
         self.assertContains(response, '<summary>Accounts</summary>', html=True)
         self.assertContains(response, 'People and properties')
         self.assertContains(response, 'Create, send and track invoices')
-        self.assertContains(response, 'Review Monzo spending')
+        self.assertContains(response, 'Review and record business costs')
+        self.assertNotContains(response, 'Expense inbox')
         self.assertNotContains(response, 'Journeys and reimbursement claims')
         self.assertContains(response, 'Switch branch')
 
@@ -157,7 +158,8 @@ class OfficeAccessTests(OfficeFixtureMixin, TestCase):
         response = self.client.get(reverse('office:accounting'))
 
         self.assertContains(response, '<summary>Accounts</summary>', html=True)
-        self.assertContains(response, 'Review Monzo spending')
+        self.assertContains(response, 'Review and record business costs')
+        self.assertNotContains(response, 'Expense inbox')
         self.assertContains(response, 'Match customer payments')
         self.assertContains(response, 'Choose branch')
 
@@ -396,7 +398,7 @@ class ExpenseWorkflowTests(OfficeFixtureMixin, TestCase):
         )
         self.assertRedirects(
             response,
-            reverse('office:expense-list', args=[BusinessBranch.GARDEN]),
+            f'{reverse("office:expense-inbox")}?status=recorded',
         )
         expense = Expense.objects.get()
         self.assertEqual(expense.created_by, self.accountant)
@@ -448,7 +450,7 @@ class ExpenseWorkflowTests(OfficeFixtureMixin, TestCase):
         )
         self.assertRedirects(
             response,
-            reverse('office:expense-list', args=[BusinessBranch.GARDEN]),
+            f'{reverse("office:expense-inbox")}?status=recorded',
         )
         expense = Expense.objects.get()
         self.assertEqual(expense.employee, employee)
@@ -497,6 +499,33 @@ class ExpenseWorkflowTests(OfficeFixtureMixin, TestCase):
         self.assertNotContains(garden, rainwater_expense.supplier)
         self.assertContains(rainwater, rainwater_expense.supplier)
         self.assertNotContains(rainwater, garden_expense.supplier)
+
+    def test_unified_recorded_expenses_include_branch_and_shared_costs(self):
+        garden_expense = self.make_expense(supplier='Garden Supplier')
+        self.make_expense(
+            branch=BusinessBranch.RAINWATER,
+            supplier='Rainwater Supplier',
+            property=None,
+        )
+        shared_expense = self.make_expense(
+            branch=Expense.Branch.SHARED,
+            supplier='Shared Hosting',
+            property=None,
+        )
+        self.client.force_login(self.staff)
+        self.client.get(
+            reverse('office:branch-dashboard', args=[BusinessBranch.GARDEN])
+        )
+
+        response = self.client.get(
+            reverse('office:expense-inbox'), {'status': 'recorded'}
+        )
+
+        self.assertContains(response, 'Office · Garden')
+        self.assertContains(response, garden_expense.supplier)
+        self.assertContains(response, shared_expense.supplier)
+        self.assertNotContains(response, 'Rainwater Supplier')
+        self.assertContains(response, 'Recorded <b>2</b>', html=True)
 
     def test_cross_branch_property_is_rejected(self):
         rainwater_customer = Customer.objects.create(

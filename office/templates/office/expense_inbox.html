@@ -1,22 +1,69 @@
 {% extends 'office/base.html' %}
-{% block title %}Expense inbox | Avonmoor Office{% endblock %}
+{% block title %}Expenses | Avonmoor Office{% endblock %}
 {% block content %}
 <div class="page-heading">
     <div>
-        <p class="eyebrow">MONZO EXPENSE REVIEW</p>
-        <h1>Expense inbox</h1>
-        <p class="lede">Review outgoing Monzo payments, attach receipt photos and record each business expense.</p>
+        <p class="eyebrow">ACCOUNTS</p>
+        <h1>Expenses</h1>
+        <p class="lede">Review Monzo payments and manage every recorded business expense in one place.</p>
     </div>
-    <form method="post" action="{% url 'office:monzo-sync' %}">{% csrf_token %}<input type="hidden" name="return_to" value="expenses"><button class="button button-secondary" type="submit">Sync Monzo</button></form>
+    <div class="button-row">
+        <form method="post" action="{% url 'office:monzo-sync' %}">{% csrf_token %}<input type="hidden" name="return_to" value="expenses"><button class="button button-secondary" type="submit">Sync Monzo</button></form>
+        {% if branch %}<a class="button button-secondary" href="{% url 'office:expense-export' branch %}">Export CSV</a><a class="button button-primary" href="{% url 'office:expense-create' branch %}">Record expense</a>{% endif %}
+    </div>
 </div>
 
 <div class="filter-row payment-filters">
-    <a{% if status_filter == 'review' %} class="active-filter"{% endif %} href="{% url 'office:expense-inbox' %}?status=review">Review <b>{{ review_count }}</b></a>
+    <a{% if status_filter == 'review' %} class="active-filter"{% endif %} href="{% url 'office:expense-inbox' %}?status=review">To review <b>{{ review_count }}</b></a>
     <a{% if status_filter == 'recorded' %} class="active-filter"{% endif %} href="{% url 'office:expense-inbox' %}?status=recorded">Recorded <b>{{ recorded_count }}</b></a>
     <a{% if status_filter == 'excluded' %} class="active-filter"{% endif %} href="{% url 'office:expense-inbox' %}?status=excluded">Excluded <b>{{ excluded_count }}</b></a>
-    <a{% if status_filter == 'all' %} class="active-filter"{% endif %} href="{% url 'office:expense-inbox' %}?status=all">All</a>
 </div>
 
+{% if status_filter == 'recorded' %}
+<form method="get" class="filter-row">
+    <input type="hidden" name="status" value="recorded">
+    <label for="expense-status">Status</label>
+    <select id="expense-status" name="expense_status">
+        <option value="active"{% if expense_status == 'active' %} selected{% endif %}>Active</option>
+        <option value="void"{% if expense_status == 'void' %} selected{% endif %}>Void</option>
+        <option value="all"{% if expense_status == 'all' %} selected{% endif %}>All</option>
+    </select>
+    <label for="expense-category">Category</label>
+    <select id="expense-category" name="category">
+        <option value="">All categories</option>
+        {% for value, label in expense_categories %}<option value="{{ value }}"{% if selected_category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="button button-quiet" type="submit">Filter</button>
+    <strong class="filter-total">Displayed total £{{ expense_total|floatformat:2 }}</strong>
+</form>
+
+<section class="panel table-panel">
+    <div class="table-wrap"><table>
+        <thead><tr><th>Date</th><th>Supplier / description</th><th>Category</th><th>Applies to</th><th>Amount</th><th>Status</th><th>Receipt</th><th>Action</th></tr></thead>
+        <tbody>
+        {% for expense in expenses %}
+        <tr>
+            <td>{{ expense.expense_date|date:'d M Y' }}</td>
+            <td><b>{{ expense.supplier }}</b><small>{{ expense.description }}{% if expense.reference %} · {{ expense.reference }}{% endif %}{% if expense.employee %} · {{ expense.employee.display_name }}{% endif %}</small></td>
+            <td>{{ expense.get_category_display }}</td>
+            <td>{{ expense.get_branch_display }}</td>
+            <td><b>£{{ expense.amount|floatformat:2 }}</b></td>
+            <td>{% if expense.is_void %}<span class="status status-cancelled">Void</span>{% else %}<span class="status status-paid">Recorded</span>{% endif %}</td>
+            <td>{% if expense.bank_transaction %}<div class="table-actions"><form class="receipt-upload" method="post" enctype="multipart/form-data" action="{% url 'office:expense-bank-receipt-upload' expense.bank_transaction_id %}">{% csrf_token %}<input type="hidden" name="status" value="recorded"><label class="receipt-upload-label"><input class="receipt-file-input" type="file" name="receipt" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" onchange="this.form.submit()">{% if expense.bank_transaction.receipt_uploaded_at %}Replace receipt{% else %}Photograph receipt{% endif %}</label></form>{% if expense.bank_transaction.receipt_uploaded_at %}<a target="_blank" rel="noopener" href="{% url 'office:expense-bank-receipt' expense.bank_transaction_id %}">View receipt</a>{% endif %}</div>{% else %}—{% endif %}</td>
+            <td><div class="table-actions">
+                {% if expense.mileage_claim %}
+                    <a href="{% url 'office:mileage-claim' expense.branch expense.mileage_claim.pk %}">Mileage claim</a>
+                {% elif not expense.is_void %}
+                    {% if expense.branch == 'shared' %}<a href="{% url 'office:shared-expense-edit' expense.pk %}">Edit</a>{% else %}<a href="{% url 'office:expense-edit' expense.branch expense.pk %}">Edit</a>{% endif %}
+                    {% if request.user.is_superuser and expense.branch != 'shared' %}<form method="post" action="{% url 'office:expense-void' expense.branch expense.pk %}" class="inline-form" onsubmit="return confirm('Void this expense? It will remain in the audit trail.');">{% csrf_token %}<button type="submit" class="link-button danger-link">Void</button></form>{% endif %}
+                {% endif %}
+            </div></td>
+        </tr>
+        {% empty %}<tr><td colspan="8" class="empty-state">No recorded expenses in this view.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</section>
+{% else %}
 <section class="panel table-panel">
     <div class="table-wrap"><table>
         <thead><tr><th>Date</th><th>Supplier / description</th><th>Reference</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
@@ -27,36 +74,16 @@
             <td><b>{{ transaction.description|default:'Outgoing payment' }}</b></td>
             <td>{{ transaction.reference|default:'—' }}</td>
             <td><b>£{{ transaction.amount|floatformat:2|cut:'-' }}</b></td>
-            <td>
-                {% if transaction.expense_state == 'recorded' %}<span class="status status-paid">Recorded</span>
-                {% elif transaction.fuel_excluded %}<span class="status status-cancelled">Fuel excluded</span>
-                {% elif transaction.expense_state == 'excluded' %}<span class="status status-cancelled">Not business</span>
-                {% else %}<span class="status status-issued">Review</span>{% endif %}
-            </td>
+            <td>{% if transaction.fuel_excluded %}<span class="status status-cancelled">Fuel excluded</span>{% elif transaction.expense_state == 'excluded' %}<span class="status status-cancelled">Not business</span>{% else %}<span class="status status-issued">To review</span>{% endif %}</td>
             <td><div class="table-actions">
-                {% if transaction.expense_state == 'recorded' %}
-                    {% if transaction.expense_record.branch == 'shared' %}<a href="{% url 'office:shared-expense-edit' transaction.expense_record.pk %}">Open expense</a>{% else %}<a href="{% url 'office:expense-edit' transaction.expense_record.branch transaction.expense_record.pk %}">Open expense</a>{% endif %}
-                {% elif transaction.fuel_excluded %}
-                    <span class="muted-copy">Mileage log only</span>
-                {% elif transaction.expense_state == 'excluded' %}
-                    <form method="post" action="{% url 'office:expense-bank-restore' transaction.pk %}">{% csrf_token %}<button type="submit">Restore</button></form>
-                {% else %}
-                    <a href="{% url 'office:expense-bank-review' transaction.pk %}">Review</a>
-                    <form method="post" action="{% url 'office:expense-bank-ignore' transaction.pk %}">{% csrf_token %}<button type="submit">Not business</button></form>
-                {% endif %}
-                <form class="receipt-upload" method="post" enctype="multipart/form-data" action="{% url 'office:expense-bank-receipt-upload' transaction.pk %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="status" value="{{ status_filter }}">
-                    <label class="receipt-upload-label">
-                        <input class="receipt-file-input" type="file" name="receipt" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" onchange="this.form.submit()">
-                        {% if transaction.receipt_uploaded_at %}Replace receipt{% else %}Photograph receipt{% endif %}
-                    </label>
-                </form>
+                {% if transaction.fuel_excluded %}<span class="muted-copy">Mileage log only</span>{% elif transaction.expense_state == 'excluded' %}<form method="post" action="{% url 'office:expense-bank-restore' transaction.pk %}">{% csrf_token %}<button type="submit" class="link-button">Restore</button></form>{% else %}<a href="{% url 'office:expense-bank-review' transaction.pk %}">Review</a><form method="post" action="{% url 'office:expense-bank-ignore' transaction.pk %}">{% csrf_token %}<button type="submit" class="link-button">Not business</button></form>{% endif %}
+                <form class="receipt-upload" method="post" enctype="multipart/form-data" action="{% url 'office:expense-bank-receipt-upload' transaction.pk %}">{% csrf_token %}<input type="hidden" name="status" value="{{ status_filter }}"><label class="receipt-upload-label"><input class="receipt-file-input" type="file" name="receipt" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" onchange="this.form.submit()">{% if transaction.receipt_uploaded_at %}Replace receipt{% else %}Photograph receipt{% endif %}</label></form>
                 {% if transaction.receipt_uploaded_at %}<a target="_blank" rel="noopener" href="{% url 'office:expense-bank-receipt' transaction.pk %}">View receipt</a>{% endif %}
             </div></td>
         </tr>
-        {% empty %}<tr><td colspan="6" class="empty-state">No outgoing payments in this view.</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="6" class="empty-state">No payments in this view.</td></tr>{% endfor %}
         </tbody>
     </table></div>
 </section>
+{% endif %}
 {% endblock %}

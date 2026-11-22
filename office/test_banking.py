@@ -328,7 +328,10 @@ class ExpenseInboxTests(BankingFixtureMixin, TestCase):
             self.expense_post_data(),
         )
 
-        self.assertRedirects(response, reverse('office:expense-inbox'))
+        self.assertRedirects(
+            response,
+            f'{reverse("office:expense-inbox")}?status=recorded',
+        )
         expense = Expense.objects.get()
         self.assertEqual(expense.bank_transaction, outgoing)
         self.assertEqual(expense.amount, Decimal('12.99'))
@@ -393,7 +396,10 @@ class ExpenseInboxTests(BankingFixtureMixin, TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse('office:expense-inbox'))
+        self.assertRedirects(
+            response,
+            f'{reverse("office:expense-inbox")}?status=recorded',
+        )
         expense = Expense.objects.get()
         self.assertEqual(expense.branch, Expense.Branch.SHARED)
         self.assertEqual(expense.supplier, 'IONOS CLOUD LTD')
@@ -609,7 +615,10 @@ class ExpenseInboxTests(BankingFixtureMixin, TestCase):
                 remember_supplier='on',
             ),
         )
-        self.assertRedirects(response, reverse('office:expense-inbox'))
+        self.assertRedirects(
+            response,
+            f'{reverse("office:expense-inbox")}?status=recorded',
+        )
         expense = Expense.objects.get()
         self.assertEqual(expense.employee, employee)
         self.assertEqual(expense.supplier, employee.display_name)
