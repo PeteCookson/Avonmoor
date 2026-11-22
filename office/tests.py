@@ -149,7 +149,7 @@ class OfficeAccessTests(OfficeFixtureMixin, TestCase):
         self.assertContains(response, 'People and properties')
         self.assertContains(response, 'Create, send and track invoices')
         self.assertContains(response, 'Review Monzo spending')
-        self.assertContains(response, 'Journeys and reimbursement claims')
+        self.assertNotContains(response, 'Journeys and reimbursement claims')
         self.assertContains(response, 'Switch branch')
 
     def test_global_accounts_pages_keep_navigation_grouped(self):
