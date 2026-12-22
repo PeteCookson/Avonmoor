@@ -13,7 +13,7 @@
     <form method="post" class="stacked-form">
         {% csrf_token %}
         {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
-        <div class="field">{{ form.invoice.label_tag }}{{ form.invoice }}{{ form.invoice.errors }}<small>Only issued invoices with this exact outstanding amount are listed.</small></div>
+        <div class="field">{{ form.invoice.label_tag }}{{ form.invoice }}{{ form.invoice.errors }}<small>For multiple invoices or part payments, <a href="{% url 'office:payment-split' bank_transaction.pk %}">split this payment</a>.</small></div>
         <div class="button-row form-actions"><button class="button button-primary" type="submit">Confirm match</button><a class="button button-quiet" href="{% url 'office:payments' %}">Cancel</a></div>
     </form>
 </div>

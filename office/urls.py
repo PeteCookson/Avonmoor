@@ -73,6 +73,11 @@ urlpatterns = [
         name='payment-import',
     ),
     path(
+        'payments/<int:pk>/split/',
+        banking_views.SplitPaymentView.as_view(),
+        name='payment-split',
+    ),
+    path(
         'payments/<int:pk>/match/',
         banking_views.PaymentMatchView.as_view(),
         name='payment-match',

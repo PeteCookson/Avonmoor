@@ -476,7 +476,13 @@ class Invoice(models.Model):
             )
         return invoice
 
+    @builtin_property
+    def unmatched_balance(self):
+        return self.total - sum(m.amount for m in self.payment_matches.all())
+
     def mark_paid(self):
+        if self.payment_matches.exists():
+            raise ValidationError('Match the remaining balance in Payments.')
         if self.status != self.Status.ISSUED:
             raise ValidationError('Only issued invoices can be marked as paid.')
         self.status = self.Status.PAID
@@ -484,6 +490,8 @@ class Invoice(models.Model):
         self.save(update_fields=['status', 'paid_at', 'updated_at'])
 
     def cancel(self):
+        if self.payment_matches.exists():
+            raise ValidationError('Undo bank matches before cancelling this invoice.')
         if self.status not in (self.Status.ISSUED, self.Status.PAID):
             raise ValidationError('Only issued or paid invoices can be cancelled.')
         self.status = self.Status.CANCELLED
@@ -681,7 +689,7 @@ class BankTransaction(models.Model):
 
     @builtin_property
     def review_status(self):
-        if hasattr(self, 'payment_match'):
+        if self.allocations.exists():
             return 'matched'
         if self.ignored_at:
             return 'ignored'
@@ -731,10 +739,14 @@ class PaymentMatch(models.Model):
         AUTOMATIC = 'automatic', 'Automatic'
         MANUAL = 'manual', 'Manual'
 
-    transaction = models.OneToOneField(
+    # Legacy single matches use the full transaction amount.
+    amount_minor = models.PositiveBigIntegerField(null=True)
+    note = models.CharField(max_length=500, blank=True, null=True)
+    previously_paid = models.BooleanField(null=True)
+    transaction = models.ForeignKey(
         BankTransaction,
         on_delete=models.PROTECT,
-        related_name='payment_match',
+        related_name='allocations',
     )
     invoice = models.ForeignKey(
         Invoice,
@@ -753,6 +765,20 @@ class PaymentMatch(models.Model):
 
     class Meta:
         ordering = ['-matched_at', '-id']
+        constraints = [
+            models.UniqueConstraint(fields=['transaction', 'invoice'], name='office_unique_allocation'),
+            models.CheckConstraint(check=models.Q(amount_minor__gt=0), name='office_positive_allocation'),
+        ]
+
+    @builtin_property
+    def amount(self):
+        if self.amount_minor is None:
+            return self.transaction.amount
+        return Decimal(self.amount_minor) / 100
+
+    @builtin_property
+    def received_at(self):
+        return self.transaction.settled_at or self.transaction.transaction_at
 
     def __str__(self):
         return f'{self.transaction} → {self.invoice.display_number}'

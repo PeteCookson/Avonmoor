@@ -1,0 +1,52 @@
+{% extends 'office/base.html' %}
+{% load static %}
+{% block title %}Split payment | Avonmoor Office{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'office:payments' %}">← Payments</a>
+<div class="form-panel">
+    <p class="eyebrow">MANUAL REVIEW</p>
+    <h1>Split payment</h1>
+    <div class="payment-summary">
+        <strong>£{{ bank_transaction.amount|floatformat:2 }}</strong>
+        <span>{{ bank_transaction.description|default:'Incoming payment' }} · {{ bank_transaction.transaction_at|date:'d M Y' }}</span>
+        {% if bank_transaction.reference %}<small>{{ bank_transaction.reference }}</small>{% endif %}
+    </div>
+    <p>Use the full balance or enter a part payment. Leave other invoices blank.</p>
+    <form method="post" class="stacked-form" id="split" data-pence="{{ bank_transaction.amount_minor }}">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <label class="field">Find a customer or invoice
+            <input type="search" id="filter" placeholder="Name or invoice number">
+        </label>
+        <output id="summary" aria-live="polite"></output>
+        {% for invoice, balance, field in form.rows %}
+        <div class="allocation">
+            <div>
+                <label for="{{ field.id_for_label }}"><b>{{ invoice.customer.display_name }}</b><br>{{ invoice.number }}</label>
+                <small>{{ invoice.issue_date|date:'d M Y' }} · {{ invoice.get_branch_display }}</small>
+                <strong>£{{ balance|floatformat:2 }} due</strong>
+            </div>
+            <div class="field">{{ field }}{{ field.errors }}
+                <button type="button" class="button button-secondary">Use full balance</button>
+            </div>
+        </div>
+        {% empty %}<p>No outstanding invoices.</p>{% endfor %}
+        <p id="empty" hidden>No matching invoices.</p>
+        <div class="field">{{ form.note.label_tag }}{{ form.note }}{{ form.note.errors }}</div>
+        <div class="button-row">
+            <button type="submit" class="button button-primary">Confirm allocation</button>
+            <a class="button button-quiet" href="{% url 'office:payments' %}">Cancel</a>
+        </div>
+    </form>
+</div>
+<style>
+#split {grid-template-columns:minmax(0,1fr)}
+#split output {position:sticky;top:0;z-index:2;background:var(--surface);padding:12px 0;border-block:1px solid var(--line);font-weight:bold}
+#split .allocation:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,35%);gap:10px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:16px;overflow-wrap:anywhere}
+#split small,#split strong {display:block;margin-top:6px}
+#split input {min-width:0}
+#split .allocation button {padding:6px;font-size:13px;white-space:normal;width:100%}
+#split output[data-ready=true] {color:var(--leaf)}
+</style>
+<script src="{% static 'office/js/payment_split.js' %}" defer></script>
+{% endblock %}

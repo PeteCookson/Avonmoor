@@ -227,7 +227,13 @@ class BankTransactionAdmin(admin.ModelAdmin):
 
 @admin.register(PaymentMatch)
 class PaymentMatchAdmin(admin.ModelAdmin):
-    list_display = ('transaction', 'invoice', 'method', 'matched_at', 'matched_by')
+    list_display = ('transaction', 'invoice', 'amount', 'method', 'matched_at', 'matched_by')
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
     readonly_fields = (
         'transaction', 'invoice', 'method', 'matched_at', 'matched_by'
     )

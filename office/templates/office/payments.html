@@ -5,7 +5,7 @@
     <div>
         <p class="eyebrow">PAYMENT TRACKING</p>
         <h1>Payments</h1>
-        <p class="lede">Incoming payments are matched only when the exact outstanding amount agrees and the invoice number or customer name identifies one invoice.</p>
+        <p class="lede">Automatic matching requires that the exact outstanding amount agrees and the invoice number or customer name identifies one invoice. Use Split payment for multiple invoices or part payments.</p>
     </div>
     {% if connection.active %}
     <form method="post" action="{% url 'office:monzo-sync' %}">{% csrf_token %}<button class="button button-primary" type="submit">Sync now</button></form>
@@ -69,19 +69,23 @@
                 <td>{{ transaction.reference|default:'—' }}</td>
                 <td><b>£{{ transaction.amount|floatformat:2 }}</b></td>
                 <td>
-                    {% if transaction.payment_match %}<span class="status status-paid">{{ transaction.payment_match.invoice.number }}</span>
+                    {% if transaction.allocations.all %}
+                        {% for match in transaction.allocations.all %}
+                        <div><a href="{% url 'office:invoice-detail' match.invoice.branch match.invoice.pk %}">{{ match.invoice.number }}</a> · £{{ match.amount|floatformat:2 }}</div>
+                        {% if forloop.last and match.note %}<small>{{ match.note }}</small>{% endif %}
+                        {% endfor %}
                     {% elif transaction.ignored_at %}<span class="status status-cancelled">Not Avonmoor</span>
                     {% else %}<span class="status status-issued">Review</span>{% endif %}
                 </td>
                 <td>
                     <div class="table-actions">
-                    {% if transaction.payment_match %}
-                        <a href="{% url 'office:invoice-detail' transaction.payment_match.invoice.branch transaction.payment_match.invoice.pk %}">Open invoice</a>
-                        <form method="post" action="{% url 'office:payment-unmatch' transaction.payment_match.pk %}">{% csrf_token %}<button type="submit">Undo</button></form>
+                    {% if transaction.allocations.all %}
+                        <form method="post" action="{% url 'office:payment-unmatch' transaction.allocations.all.0.pk %}" onsubmit="return confirm('Undo every allocation for this payment?')">{% csrf_token %}<button type="submit">Undo</button></form>
                     {% elif transaction.ignored_at %}
                         <form method="post" action="{% url 'office:payment-restore' transaction.pk %}">{% csrf_token %}<button type="submit">Restore</button></form>
                     {% else %}
                         <a href="{% url 'office:payment-match' transaction.pk %}">Match</a>
+                        <a href="{% url 'office:payment-split' transaction.pk %}">Split payment</a>
                         <form method="post" action="{% url 'office:payment-ignore' transaction.pk %}">{% csrf_token %}<button type="submit">Not Avonmoor</button></form>
                     {% endif %}
                     </div>

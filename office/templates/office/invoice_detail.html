@@ -12,7 +12,7 @@
 </section>
 <section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Quantity</th><th>Rate</th><th>Total</th></tr></thead><tbody>
 {% for line in invoice.lines.all %}<tr><td>{{ line.service_date|date:'d M Y' }}</td><td>{{ line.description }}</td><td>{{ line.get_category_display }}</td><td>{{ line.quantity|floatformat:-2 }} {{ line.get_unit_display }}</td><td>£{{ line.unit_price|floatformat:2 }}</td><td><b>£{{ line.total|floatformat:2 }}</b></td></tr>{% empty %}<tr><td colspan="6">No invoice lines yet.</td></tr>{% endfor %}
-</tbody><tfoot><tr><th colspan="5">Total due</th><th>£{{ invoice.total|floatformat:2 }}</th></tr></tfoot></table></div></section>
+</tbody><tfoot><tr><th colspan="5">Invoice total</th><th>£{{ invoice.total|floatformat:2 }}</th></tr></tfoot></table></div></section>
 <div class="button-row invoice-actions">
 {% if invoice.status == 'draft' %}
 <a class="button button-secondary" href="{% url 'office:invoice-edit' branch invoice.pk %}">Edit draft</a>
@@ -22,15 +22,15 @@
 <a class="button button-primary" href="{% url 'office:invoice-pdf' branch invoice.pk %}">Download PDF</a>
 <a class="button button-secondary" href="{% url 'office:invoice-create' branch %}?customer={{ invoice.customer_id }}{% if invoice.property_id %}&amp;property={{ invoice.property_id }}{% endif %}">Create next invoice</a>
 {% if invoice.status == 'issued' or invoice.status == 'paid' %}<a class="button button-secondary" href="{% url 'office:invoice-email' branch invoice.pk %}">Email invoice</a>{% endif %}
-{% if invoice.status == 'issued' %}<form method="post" action="{% url 'office:invoice-paid' branch invoice.pk %}">{% csrf_token %}<button class="button button-secondary" type="submit">Mark paid</button></form>{% endif %}
+{% if invoice.status == 'issued' and not invoice.payment_matches.all %}<form method="post" action="{% url 'office:invoice-paid' branch invoice.pk %}">{% csrf_token %}<button class="button button-secondary" type="submit">Mark paid</button></form>{% endif %}
 {% if invoice.status == 'issued' or invoice.status == 'paid' %}<form method="post" action="{% url 'office:invoice-cancel' branch invoice.pk %}" onsubmit="return confirm('Cancel this invoice? The record will be retained.');">{% csrf_token %}<button class="button button-danger" type="submit">Cancel invoice</button></form>{% endif %}
 {% endif %}
 </div>
 {% if invoice.payment_matches.all %}
 <section class="panel payment-history">
-    <div class="section-heading"><h2>Bank payment</h2></div>
+    <div class="section-heading"><h2>Bank payments</h2>{% if invoice.status == "issued" %}<strong>£{{ invoice.unmatched_balance|floatformat:2 }} outstanding</strong>{% endif %}</div>
     {% for payment in invoice.payment_matches.all %}
-    <p><b>£{{ payment.transaction.amount|floatformat:2 }}</b> received {{ payment.transaction.transaction_at|date:'d M Y' }} · {{ payment.get_method_display }} match</p>
+    <p><b>£{{ payment.amount|floatformat:2 }}</b> received {{ payment.transaction.transaction_at|date:'d M Y' }} · {{ payment.get_method_display }} match{% if payment.note %}<br>{{ payment.note }}{% endif %}</p>
     {% endfor %}
 </section>
 {% endif %}

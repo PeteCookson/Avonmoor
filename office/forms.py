@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django import forms
 from django.db.models import Q
 from django.forms import inlineformset_factory
@@ -533,8 +534,55 @@ class PaymentMatchForm(forms.Form):
     def invoice_label(invoice):
         return (
             f'{invoice.number} — {invoice.customer.display_name} — '
-            f'£{invoice.total:.2f} ({invoice.get_branch_display()})'
+            f'£{invoice.unmatched_balance:.2f} ({invoice.get_branch_display()})'
         )
+
+
+class SplitPaymentForm(forms.Form):
+    note = forms.CharField(
+        label='Payment note (optional)', required=False, max_length=500,
+        widget=forms.Textarea(attrs={'rows': 2}),
+    )
+
+    def __init__(self, *args, bank_transaction, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.receipt = bank_transaction
+        self.rows = []
+        invoices = Invoice.objects.filter(status=Invoice.Status.ISSUED).select_related(
+            'customer'
+        ).prefetch_related('lines', 'payment_matches__transaction')
+        for invoice in invoices:
+            balance = invoice.unmatched_balance
+            if balance <= 0:
+                continue
+            key = f'allocate_{invoice.pk}'
+            self.fields[key] = forms.DecimalField(
+                required=False, decimal_places=2, max_digits=14,
+                min_value=Decimal('0.01'), max_value=balance,
+                label=f'Amount for {invoice.number}',
+                widget=forms.NumberInput(attrs={
+                    'inputmode': 'decimal', 'placeholder': '0.00',
+                    'aria-label': f'Amount for {invoice.number}',
+                }),
+            )
+            self.rows.append((invoice, balance, self[key]))
+
+    def clean(self):
+        data = super().clean()
+        valid = {field.name for _, _, field in self.rows}
+        for key in self.data:
+            if key.startswith('allocate_') and self.data.get(key) and (
+                key not in valid or len(self.data.getlist(key)) != 1
+            ):
+                raise forms.ValidationError('Invoice selection changed. Refresh and try again.')
+        amounts = {
+            invoice.pk: int(data[field.name] * 100)
+            for invoice, _, field in self.rows if data.get(field.name)
+        }
+        if not self.errors and sum(amounts.values()) != self.receipt.amount_minor:
+            raise forms.ValidationError(f'Allocate exactly £{self.receipt.amount:.2f} before confirming.')
+        data['amounts'] = amounts
+        return data
 
 
 class InvoiceLineForm(forms.ModelForm):

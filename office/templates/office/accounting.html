@@ -24,7 +24,7 @@
 
 <section class="metric-grid accounting-metrics" aria-label="Accounting summary">
     <div class="metric-card metric-money"><span>Invoiced sales</span><strong>£{{ invoiced_sales|floatformat:2 }}</strong><small>Invoices dated in this period</small></div>
-    <div class="metric-card metric-money"><span>Recorded payments</span><strong>£{{ recorded_payments|floatformat:2 }}</strong><small>Invoices marked paid in this period</small></div>
+    <div class="metric-card metric-money"><span>Recorded payments</span><strong>£{{ recorded_payments|floatformat:2 }}</strong><small>Includes partial payments received in this period</small></div>
     <div class="metric-card metric-money"><span>Recorded expenses</span><strong>£{{ expense_total|floatformat:2 }}</strong><small>Active expenses dated in this period</small></div>
     <div class="metric-card metric-money"><span>Recorded cash position</span><strong{% if cash_position < 0 %} class="negative-money"{% endif %}>£{{ cash_position|floatformat:2 }}</strong><small>Payments less recorded expenses</small></div>
     <div class="metric-card metric-money"><span>Current outstanding</span><strong>£{{ current_outstanding|floatformat:2 }}</strong><small>All currently issued invoices</small></div>
@@ -62,7 +62,7 @@
     <div class="section-heading"><h2>Outstanding invoices</h2><span>{{ aged_invoices|length }} invoice{{ aged_invoices|length|pluralize }}</span></div>
     {% if aged_invoices %}<div class="table-wrap"><table>
         <thead><tr><th>Invoice</th><th>Branch</th><th>Customer</th><th>Issued</th><th>Age</th><th>Amount</th></tr></thead>
-        <tbody>{% for row in aged_invoices %}<tr><td><a href="{% url 'office:invoice-detail' row.invoice.branch row.invoice.pk %}">{{ row.invoice.display_number }}</a></td><td>{{ row.invoice.get_branch_display }}</td><td>{{ row.invoice.customer.display_name }}</td><td>{{ row.invoice.issue_date|date:'d M Y' }}</td><td>{{ row.age_days }} day{{ row.age_days|pluralize }}</td><td><b>£{{ row.invoice.total|floatformat:2 }}</b></td></tr>{% endfor %}</tbody>
+        <tbody>{% for row in aged_invoices %}<tr><td><a href="{% url 'office:invoice-detail' row.invoice.branch row.invoice.pk %}">{{ row.invoice.display_number }}</a></td><td>{{ row.invoice.get_branch_display }}</td><td>{{ row.invoice.customer.display_name }}</td><td>{{ row.invoice.issue_date|date:'d M Y' }}</td><td>{{ row.age_days }} day{{ row.age_days|pluralize }}</td><td><b>£{{ row.invoice.unmatched_balance|floatformat:2 }}</b></td></tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="empty-copy">No outstanding invoices.</p>{% endif %}
 </section>
 

@@ -35,6 +35,8 @@ from .banking import (
     list_monzo_accounts,
     logout_monzo,
     match_payment,
+    allocate_payment,
+    undo_payment,
     monzo_configured,
     register_monzo_webhook,
     sync_monzo_transactions,
@@ -45,6 +47,7 @@ from .forms import (
     BankExpenseReviewForm,
     MonzoAccountForm,
     PaymentMatchForm,
+    SplitPaymentForm,
 )
 from .models import (
     BankConnection,
@@ -125,12 +128,10 @@ class PaymentsView(OfficeAccessMixin, View):
         connection = BankConnection.objects.filter(provider='monzo').first()
         transactions = BankTransaction.objects.filter(
             amount_minor__gt=0, currency='GBP'
-        ).select_related(
-            'payment_match__invoice__customer', 'ignored_by'
-        )
+        ).select_related('ignored_by').prefetch_related('allocations__invoice')
         status = request.GET.get('status', 'review')
         if status == 'matched':
-            transactions = transactions.filter(payment_match__isnull=False)
+            transactions = transactions.filter(allocations__isnull=False).distinct()
         elif status == 'ignored':
             transactions = transactions.filter(ignored_at__isnull=False)
         elif status == 'all':
@@ -138,7 +139,7 @@ class PaymentsView(OfficeAccessMixin, View):
         else:
             status = 'review'
             transactions = transactions.filter(
-                payment_match__isnull=True, ignored_at__isnull=True
+                allocations__isnull=True, ignored_at__isnull=True
             )
         base = BankTransaction.objects.filter(amount_minor__gt=0, currency='GBP')
         context = {
@@ -153,9 +154,9 @@ class PaymentsView(OfficeAccessMixin, View):
             'transactions': transactions[:150],
             'status_filter': status,
             'review_count': base.filter(
-                payment_match__isnull=True, ignored_at__isnull=True
+                allocations__isnull=True, ignored_at__isnull=True
             ).count(),
-            'matched_count': base.filter(payment_match__isnull=False).count(),
+            'matched_count': base.filter(allocations__isnull=False).distinct().count(),
             'ignored_count': base.filter(ignored_at__isnull=False).count(),
             'csv_form': BankCSVImportForm(),
         }
@@ -686,12 +687,12 @@ class PaymentMatchView(OfficeAccessMixin, View):
 
     def get_transaction(self, pk):
         return get_object_or_404(
-            BankTransaction.objects.select_related('payment_match'), pk=pk
+            BankTransaction, pk=pk
         )
 
     def get(self, request, pk):
         bank_transaction = self.get_transaction(pk)
-        if hasattr(bank_transaction, 'payment_match'):
+        if bank_transaction.allocations.exists():
             messages.warning(request, 'This payment is already matched.')
             return redirect('office:payments')
         return render(
@@ -719,7 +720,7 @@ class PaymentMatchView(OfficeAccessMixin, View):
             except ValidationError as error:
                 form.add_error(None, '; '.join(error.messages))
             else:
-                messages.success(request, 'Payment matched and invoice marked paid.')
+                messages.success(request, 'Payment matched and invoice balance updated.')
                 return redirect('office:payments')
         return render(
             request,
@@ -728,10 +729,39 @@ class PaymentMatchView(OfficeAccessMixin, View):
         )
 
 
+class SplitPaymentView(OfficeAccessMixin, View):
+    def get(self, request, pk):
+        receipt = get_object_or_404(BankTransaction, pk=pk)
+        if receipt.review_status != 'review' or not receipt.is_incoming:
+            messages.warning(request, 'Select an incoming payment still in Review.')
+            return redirect('office:payments')
+        form = SplitPaymentForm(
+            request.POST if request.method == 'POST' else None, bank_transaction=receipt,
+        )
+        if form.is_valid():
+            try:
+                matches = allocate_payment(
+                    receipt, form.cleaned_data['amounts'], user=request.user,
+                    method=PaymentMatch.Method.MANUAL, note=form.cleaned_data['note'],
+                )
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                numbers = ', '.join(m.invoice.number for m in matches)
+                messages.success(request, f'£{receipt.amount:.2f} allocated to {numbers}.')
+                return redirect('office:payments')
+        return render(request, 'office/payment_split.html', {
+            'bank_transaction': receipt, 'form': form,
+        })
+
+    post = get
+
+
 class PaymentIgnoreView(OfficeAccessMixin, View):
+    @transaction.atomic
     def post(self, request, pk):
-        bank_transaction = get_object_or_404(BankTransaction, pk=pk)
-        if not hasattr(bank_transaction, 'payment_match'):
+        bank_transaction = get_object_or_404(BankTransaction.objects.select_for_update(), pk=pk)
+        if not bank_transaction.allocations.exists():
             bank_transaction.ignored_at = timezone.now()
             bank_transaction.ignored_by = request.user
             bank_transaction.save(
@@ -759,13 +789,12 @@ class PaymentUnmatchView(OfficeAccessMixin, View):
         payment_match = get_object_or_404(
             PaymentMatch.objects.select_related('invoice'), pk=pk
         )
-        invoice = payment_match.invoice
-        payment_match.delete()
-        if invoice.status == invoice.Status.PAID:
-            invoice.status = invoice.Status.ISSUED
-            invoice.paid_at = None
-            invoice.save(update_fields=['status', 'paid_at', 'updated_at'])
-        messages.success(request, 'Bank match removed and invoice reopened.')
+        try:
+            undo_payment(payment_match)
+        except ValidationError as error:
+            messages.warning(request, error.messages[0])
+        else:
+            messages.success(request, 'Payment returned to Review and invoice balances updated.')
         return redirect('office:payments')
 
 

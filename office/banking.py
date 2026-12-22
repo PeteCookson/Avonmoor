@@ -264,48 +264,68 @@ def expense_suggestion(bank_transaction):
 
 
 def invoice_outstanding_minor(invoice):
-    matched_minor = sum(
-        payment.transaction.amount_minor
-        for payment in invoice.payment_matches.select_related('transaction')
-    )
-    return int((invoice.total * 100).quantize(Decimal('1'))) - matched_minor
+    return int(invoice.unmatched_balance * 100)
 
 
 def match_payment(bank_transaction, invoice, *, method, user=None):
-    with db_transaction.atomic():
-        bank_transaction = BankTransaction.objects.select_for_update().get(
-            pk=bank_transaction.pk
-        )
-        invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
-        if hasattr(bank_transaction, 'payment_match'):
-            raise ValidationError('This bank transaction is already matched.')
-        if bank_transaction.ignored_at:
-            raise ValidationError('Restore this transaction before matching it.')
-        if not bank_transaction.is_incoming:
-            raise ValidationError('Only incoming GBP payments can be matched.')
-        if invoice.status not in (Invoice.Status.ISSUED, Invoice.Status.PAID):
-            raise ValidationError(
-                'Only an issued or previously paid invoice can receive a bank match.'
-            )
-        if bank_transaction.amount_minor != invoice_outstanding_minor(invoice):
-            raise ValidationError(
-                'The payment must exactly equal the invoice outstanding balance.'
-            )
-        payment_match = PaymentMatch.objects.create(
-            transaction=bank_transaction,
-            invoice=invoice,
-            method=method,
-            matched_by=user,
-        )
-        if invoice.status == Invoice.Status.ISSUED:
+    return allocate_payment(
+        bank_transaction, {invoice.pk: bank_transaction.amount_minor},
+        method=method, user=user, exact=True,
+    )[0]
+
+
+@db_transaction.atomic
+def allocate_payment(bank_transaction, amounts, *, method, user, note='', exact=False):
+    """Lock the receipt first, then all invoices in a consistent order."""
+    receipt = BankTransaction.objects.select_for_update().get(pk=bank_transaction.pk)
+    if receipt.allocations.exists():
+        raise ValidationError('This bank transaction is already matched.')
+    if receipt.ignored_at or not receipt.is_incoming:
+        raise ValidationError('Select an incoming GBP payment in Review.')
+    if not amounts or any(type(v) is not int or v <= 0 for v in amounts.values()):
+        raise ValidationError('Enter a positive amount for each selected invoice.')
+    if sum(amounts.values()) != receipt.amount_minor:
+        raise ValidationError('Allocations must add up to the bank payment.')
+    invoices = list(Invoice.objects.select_for_update().filter(pk__in=amounts).order_by('pk'))
+    if len(invoices) != len(amounts):
+        raise ValidationError('An invoice is no longer available.')
+    matches = []
+    for invoice in invoices:
+        paid = invoice.status == Invoice.Status.PAID
+        if invoice.status != Invoice.Status.ISSUED and not (exact and paid):
+            raise ValidationError('An invoice is no longer outstanding. Refresh the page.')
+        balance = invoice_outstanding_minor(invoice)
+        amount = amounts[invoice.pk]
+        if exact and amount != balance:
+            raise ValidationError('The payment must exactly equal the invoice outstanding balance.')
+        if amount > balance:
+            raise ValidationError(f'{invoice.number} has only £{balance / 100:.2f} outstanding.')
+        matches.append(PaymentMatch.objects.create(
+            transaction=receipt, invoice=invoice, method=method, matched_by=user,
+            amount_minor=amount, note=note, previously_paid=paid,
+        ))
+        if not paid and amount == balance:
             invoice.status = Invoice.Status.PAID
-            invoice.paid_at = (
-                bank_transaction.settled_at
-                or bank_transaction.transaction_at
-                or timezone.now()
+            invoice.paid_at = max(
+                m.received_at for m in invoice.payment_matches.select_related('transaction')
             )
             invoice.save(update_fields=['status', 'paid_at', 'updated_at'])
-        return payment_match
+    return matches
+
+
+@db_transaction.atomic
+def undo_payment(match):
+    receipt = BankTransaction.objects.select_for_update().get(pk=match.transaction_id)
+    if not receipt.allocations.filter(pk=match.pk).exists():
+        raise ValidationError('This match has already changed.')
+    previous = dict(receipt.allocations.values_list('invoice_id', 'previously_paid'))
+    invoices = list(Invoice.objects.select_for_update().filter(pk__in=previous).order_by('pk'))
+    receipt.allocations.all().delete()
+    for invoice in invoices:
+        if not previous[invoice.pk] and invoice.status == Invoice.Status.PAID:
+            invoice.status = Invoice.Status.ISSUED
+            invoice.paid_at = None
+            invoice.save(update_fields=['status', 'paid_at', 'updated_at'])
 
 
 _CUSTOMER_NAME_STOP_WORDS = {
@@ -378,7 +398,7 @@ def auto_match_transaction(bank_transaction):
     if (
         not bank_transaction.is_incoming
         or bank_transaction.ignored_at
-        or hasattr(bank_transaction, 'payment_match')
+        or bank_transaction.allocations.exists()
     ):
         return None
     invoice_searchable = ' '.join(
@@ -432,7 +452,7 @@ def retry_auto_matching():
         amount_minor__gt=0,
         currency='GBP',
         ignored_at__isnull=True,
-        payment_match__isnull=True,
+        allocations__isnull=True,
     ).order_by('transaction_at', 'pk')
     for bank_transaction in transactions:
         if auto_match_transaction(bank_transaction):

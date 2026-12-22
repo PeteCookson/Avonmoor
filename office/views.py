@@ -1,5 +1,6 @@
 import csv
 import logging
+from collections import namedtuple
 from datetime import date
 from decimal import Decimal
 
@@ -10,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.core.exceptions import PermissionDenied
 from django.core.mail import EmailMessage
 from django.db import transaction
+from django.db.models.functions import Coalesce
 from django.db.models.deletion import ProtectedError
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, Max, Q, Sum
 from django.http import HttpResponse
@@ -36,6 +38,7 @@ from .forms import (
     WorkEntryForm,
 )
 from .models import (
+    PaymentMatch,
     BusinessBranch,
     Customer,
     Employee,
@@ -85,14 +88,24 @@ def build_accounting_report(start_date, end_date, branch='all'):
         .select_related('customer')
         .prefetch_related('lines')
     )
-    paid_invoices = list(
-        Invoice.objects.filter(
-            **branch_filter,
-            paid_at__date__range=(start_date, end_date),
+    # Count each allocation in its receipt period. Keep the original payment
+    # date for manual marks, historic matches and later reconciliation of those marks.
+    Receipt = namedtuple('Receipt', 'total paid_at branch')
+    receipts = [
+        Receipt(invoice.total, timezone.localtime(invoice.paid_at), invoice.branch)
+        for invoice in Invoice.objects.filter(
+            **branch_filter, paid_at__date__range=(start_date, end_date),
             status=Invoice.Status.PAID,
-        )
-        .select_related('customer')
-        .prefetch_related('lines')
+        ).exclude(payment_matches__previously_paid=False).prefetch_related('lines')
+    ]
+    allocations = PaymentMatch.objects.filter(previously_paid=False).annotate(
+        received=Coalesce('transaction__settled_at', 'transaction__transaction_at')
+    ).filter(received__date__range=(start_date, end_date)).select_related('invoice', 'transaction')
+    if branch != 'all':
+        allocations = allocations.filter(invoice__branch=branch)
+    receipts.extend(
+        Receipt(match.amount, timezone.localtime(match.received), match.invoice.branch)
+        for match in allocations
     )
     expenses = list(
         Expense.objects.filter(
@@ -106,18 +119,18 @@ def build_accounting_report(start_date, end_date, branch='all'):
             **branch_filter, status=Invoice.Status.ISSUED
         )
         .select_related('customer')
-        .prefetch_related('lines')
+        .prefetch_related('lines', 'payment_matches__transaction')
     )
 
     invoiced_sales = _money_total(sales_invoices)
-    recorded_payments = _money_total(paid_invoices)
+    recorded_payments = _money_total(receipts)
     expense_total = _money_total(expenses, 'amount')
     mileage_claims = list(MileageClaim.objects.filter(**branch_filter, status__in=['approved', 'paid']))
     cash_expenses = [expense for expense in expenses if expense.category != Expense.Category.MILEAGE]
     paid_mileage = [claim for claim in mileage_claims if claim.status == 'paid' and start_date <= timezone.localdate(claim.paid_at) <= end_date]
     cash_expense_total = _money_total(cash_expenses, 'amount') + _money_total(paid_mileage)
     mileage_owed = _money_total((claim for claim in mileage_claims if claim.status == 'approved'))
-    current_outstanding = _money_total(outstanding_invoices)
+    current_outstanding = _money_total(outstanding_invoices, 'unmatched_balance')
 
     months = []
     for month in _month_sequence(start_date, end_date):
@@ -129,7 +142,7 @@ def build_accounting_report(start_date, end_date, branch='all'):
         )
         monthly_payments = _money_total(
             invoice
-            for invoice in paid_invoices
+            for invoice in receipts
             if invoice.paid_at.date().year == month.year
             and invoice.paid_at.date().month == month.month
         )
@@ -160,7 +173,7 @@ def build_accounting_report(start_date, end_date, branch='all'):
                 invoice for invoice in sales_invoices if invoice.branch == value
             )
             branch_payments = _money_total(
-                invoice for invoice in paid_invoices if invoice.branch == value
+                invoice for invoice in receipts if invoice.branch == value
             )
             branch_expenses = _money_total(
                 (expense for expense in expenses if expense.branch == value),
@@ -195,7 +208,7 @@ def build_accounting_report(start_date, end_date, branch='all'):
             bucket = '61–90 days'
         else:
             bucket = 'Over 90 days'
-        age_buckets[bucket] += invoice.total
+        age_buckets[bucket] += invoice.unmatched_balance
         aged_invoices.append(
             {'invoice': invoice, 'age_days': age_days, 'bucket': bucket}
         )
@@ -410,7 +423,7 @@ class AccountingReportView(OfficeAccessMixin, View):
                     invoice.customer.display_name,
                     invoice.issue_date.isoformat(),
                     row['age_days'],
-                    f'{invoice.total:.2f}',
+                    f'{invoice.unmatched_balance:.2f}',
                 ]
             )
         return response
@@ -438,13 +451,11 @@ class BranchDashboardView(BranchContextMixin, OfficeAccessMixin, View):
     template_name = 'office/dashboard.html'
 
     def get(self, request, branch):
-        line_total = ExpressionWrapper(
-            F('lines__quantity') * F('lines__unit_price'),
-            output_field=DecimalField(max_digits=12, decimal_places=2),
+        outstanding = _money_total(
+            Invoice.objects.filter(branch=self.branch, status=Invoice.Status.ISSUED)
+            .prefetch_related('lines', 'payment_matches__transaction'),
+            'unmatched_balance',
         )
-        outstanding = Invoice.objects.filter(
-            branch=self.branch, status=Invoice.Status.ISSUED
-        ).aggregate(total=Sum(line_total))['total'] or Decimal('0.00')
         context = self.branch_context(
             active_customers=Customer.objects.filter(
                 active=True, branch=self.branch
@@ -930,7 +941,7 @@ class InvoiceListView(BranchContextMixin, OfficeAccessMixin, ListView):
 
     def get_queryset(self):
         queryset = Invoice.objects.filter(branch=self.branch).select_related('customer', 'property').prefetch_related(
-            'lines'
+            'lines', 'payment_matches__transaction'
         )
         status = self.request.GET.get('status')
         if status in Invoice.Status.values:
@@ -1255,8 +1266,9 @@ class InvoiceEmailView(BranchContextMixin, OfficeAccessMixin, View):
 
 
 class InvoiceMarkPaidView(BranchContextMixin, OfficeAccessMixin, View):
+    @transaction.atomic
     def post(self, request, branch, pk):
-        invoice = get_object_or_404(Invoice, pk=pk, branch=self.branch)
+        invoice = get_object_or_404(Invoice.objects.select_for_update(), pk=pk, branch=self.branch)
         try:
             invoice.mark_paid()
         except ValidationError as error:
@@ -1269,8 +1281,9 @@ class InvoiceMarkPaidView(BranchContextMixin, OfficeAccessMixin, View):
 
 
 class InvoiceCancelView(BranchContextMixin, OfficeAccessMixin, View):
+    @transaction.atomic
     def post(self, request, branch, pk):
-        invoice = get_object_or_404(Invoice, pk=pk, branch=self.branch)
+        invoice = get_object_or_404(Invoice.objects.select_for_update(), pk=pk, branch=self.branch)
         try:
             invoice.cancel()
         except ValidationError as error:

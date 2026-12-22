@@ -685,6 +685,8 @@ class AccountingReportTests(OfficeFixtureMixin, TestCase):
     def test_accountant_sees_sales_payments_expenses_and_cash_position(self):
         invoice = self.make_invoice().issue()
         invoice.mark_paid()
+        invoice.paid_at = invoice.paid_at.replace(year=2026, month=11, day=6)
+        invoice.save(update_fields=['paid_at'])
         self.record_expense()
         self.client.force_login(self.accountant)
 
