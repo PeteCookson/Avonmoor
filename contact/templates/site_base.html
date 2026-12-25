@@ -16,6 +16,25 @@
     <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32x32.png' %}">
     <link rel="icon" type="image/png" sizes="16x16" href="{% static 'img/favicon-16x16.png' %}">
+    {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'contact' %}
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "LocalBusiness",
+        "@id": "https://www.avonmoor.co.uk/#business",
+        "name": "Avonmoor",
+        "url": "https://www.avonmoor.co.uk",
+        "email": "hello@avonmoor.co.uk",
+        "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "South Brent",
+            "addressRegion": "Devon",
+            "addressCountry": "United Kingdom"
+        },
+        "areaServed": ["South Brent", "Buckfastleigh", "Ivybridge", "Totnes", "South Hams", "South Devon"]
+    }
+    </script>
+    {% endif %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
     <a class="skip-link" href="#main-content">Skip to content</a>
