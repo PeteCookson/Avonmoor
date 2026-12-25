@@ -2,6 +2,7 @@ import json
 import re
 from html import unescape
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 from django.core import mail
 from django.contrib.staticfiles import finders
@@ -12,6 +13,23 @@ from .models import Contact
 
 
 class ContactPageTests(TestCase):
+    def test_public_sitemap_contains_only_public_entry_pages(self):
+        response = self.client.get('/sitemap.xml')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/xml')
+        root = ElementTree.fromstring(response.content)
+        ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
+        locations = [loc.text for loc in root.findall('s:url/s:loc', ns)]
+        self.assertEqual(locations, [
+            'https://www.avonmoor.co.uk/',
+            'https://www.avonmoor.co.uk/garden-property-maintenance/',
+            'https://www.avonmoor.co.uk/rainwater-harvesting/',
+            'https://www.avonmoor.co.uk/rainwater-calculator/',
+            'https://www.avonmoor.co.uk/contact/',
+            'https://www.avonmoor.co.uk/privacy/',
+        ])
+
+
     def test_homepage_presents_both_service_routes(self):
         response = self.client.get('/')
 
