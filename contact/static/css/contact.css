@@ -42,6 +42,12 @@ h3 { margin-bottom: 10px; font-size: 22px; font-weight: 500; line-height: 1.2; }
 .desktop-nav { display: flex; align-items: center; gap: clamp(20px, 3vw, 42px); }
 .desktop-nav a { min-height: 44px; display: inline-flex; align-items: center; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; }
 .desktop-nav a:hover { color: var(--copper-dark); }
+.header-phone { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; color: var(--garden); font-weight: 700; font-size: 15px; text-decoration: none; }
+.header-phone:hover { text-decoration: underline; }
+.spring-booking-banner { background: var(--garden); color: var(--white); padding: 18px 0; border-bottom: 3px solid var(--copper); }
+.spring-booking-banner p { margin: 0; font-size: clamp(15px, 1.6vw, 18px); text-align: center; }
+.spring-booking-banner a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.footer-phone { display: block; margin-bottom: 5px; }
 .mobile-nav { display: none; position: relative; }
 .mobile-nav summary { min-height: 44px; display: inline-flex; align-items: center; padding: 8px 0; cursor: pointer; font-weight: 700; list-style: none; }
 .mobile-nav summary::-webkit-details-marker { display: none; }
@@ -164,6 +170,7 @@ h3 { margin-bottom: 10px; font-size: 22px; font-weight: 500; line-height: 1.2; }
 
 @media (max-width: 840px) {
     .desktop-nav { display: none; }
+    .header-phone { font-size: 14px; }
     .mobile-nav { display: block; }
     .home-intro-grid, .service-hero-grid, .contact-intro-grid, .contact-grid, .privacy-layout { grid-template-columns: 1fr; }
     .home-lede { max-width: 650px; }
@@ -178,6 +185,8 @@ h3 { margin-bottom: 10px; font-size: 22px; font-weight: 500; line-height: 1.2; }
     .page-shell, .site-header-inner, .site-footer-inner { width: min(100% - 32px, var(--shell)); }
     .site-header-inner { min-height: 76px; gap: 16px; }
     .master-brand { flex-basis: 180px; }
+    .site-header-inner { gap: 12px; }
+    .spring-booking-banner p { text-align: left; }
     .home-intro { padding-top: 58px; }
     .gateway-grid, .service-columns, .calculator-callout-grid, .process-grid, .form-grid, .site-footer-inner { grid-template-columns: 1fr; }
     .gateway-card { min-height: 450px; }
