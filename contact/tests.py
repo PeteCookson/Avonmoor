@@ -13,6 +13,22 @@ from .models import Contact
 
 
 class ContactPageTests(TestCase):
+    def test_landline_and_spring_booking_banner(self):
+        for path in ('/', '/garden-property-maintenance/', '/rainwater-harvesting/', '/emergency-water/', '/contact/'):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertContains(response, 'class="header-phone" href="tel:+441364223349">01364 223349</a>')
+        garden = self.client.get('/garden-property-maintenance/')
+        html = garden.content.decode()
+        self.assertContains(garden, 'class="spring-booking-banner"')
+        self.assertLess(html.index('class="spring-booking-banner"'), html.index('class="service-hero garden-hero"'))
+        banner = html.split('class="spring-booking-banner"', 1)[1].split('</aside>', 1)[0]
+        banner_text = unescape(re.sub(r'<[^>]+>', '', banner.split('<p>', 1)[1].split('</p>', 1)[0]))
+        self.assertEqual(banner_text, 'Now Booking Spring Garden Tidy-Ups & Regular Maintenance Slots across South Brent (TQ10), Buckfastleigh (TQ11), and Ivybridge (PL21). Call 01364 223349 or enquire online.')
+        self.assertIn('href="tel:+441364223349"', banner)
+        self.assertIn('href="/contact/?service=garden"', banner)
+        self.assertContains(self.client.get('/contact/'), '<p><a href="tel:+441364223349">01364 223349</a></p>', html=True)
+
     def test_public_sitemap_contains_only_public_entry_pages(self):
         response = self.client.get('/sitemap.xml')
         self.assertEqual(response.status_code, 200)
@@ -125,6 +141,7 @@ class ContactPageTests(TestCase):
                     self.assertEqual(schema['name'], 'Avonmoor')
                     self.assertEqual(schema['url'], 'https://www.avonmoor.co.uk')
                     self.assertEqual(schema['email'], 'hello@avonmoor.co.uk')
+                    self.assertEqual(schema['telephone'], '+441364223349')
                     self.assertEqual(schema['address']['addressLocality'], 'South Brent')
                     self.assertEqual(schema['address']['addressRegion'], 'Devon')
                     self.assertEqual(schema['address']['addressCountry'], 'United Kingdom')
@@ -170,7 +187,7 @@ class ContactPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Tell us what you need.')
         self.assertNotIn('South Brent', response.content.decode().split('<body', 1)[1])
-        self.assertContains(response, 'css/contact.css?v=20260902-6')
+        self.assertContains(response, 'css/contact.css?v=20261225-1')
         self.assertNotContains(response, '<p class="eyebrow">Avonmoor</p>')
         self.assertContains(
             response,
