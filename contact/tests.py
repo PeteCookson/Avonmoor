@@ -25,10 +25,54 @@ class ContactPageTests(TestCase):
             'https://www.avonmoor.co.uk/garden-property-maintenance/',
             'https://www.avonmoor.co.uk/rainwater-harvesting/',
             'https://www.avonmoor.co.uk/rainwater-calculator/',
+            'https://www.avonmoor.co.uk/emergency-water/',
             'https://www.avonmoor.co.uk/contact/',
             'https://www.avonmoor.co.uk/privacy/',
         ])
 
+
+    def test_emergency_page_and_faq_schema(self):
+        response = self.client.get('/emergency-water/')
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertEqual(len(re.findall(r'<h1\b', html)), 1)
+        self.assertContains(response, 'Emergency Drinking Water Kits &amp; Rainwater Purification | Avonmoor')
+        self.assertContains(response, 'not yet available to order')
+        for interest in ('emergency-kit-1000l', 'tank-resilience-addon'):
+            self.assertContains(response, f'/contact/?interest={interest}')
+            prefilled = self.client.get(f'/contact/?interest={interest}')
+            self.assertEqual(prefilled.context['form']['subject'].value(), interest)
+        schemas = re.findall(r'<script type="application/ld\+json">\s*(.*?)\s*</script>', html.split('</head>')[0], re.S)
+        schema = json.loads(schemas[0])
+        self.assertEqual(schema['@type'], 'FAQPage')
+        self.assertEqual(len(schema['mainEntity']), 3)
+        for faq in schema['mainEntity']:
+            self.assertIn(faq['name'], unescape(html))
+            self.assertIn(faq['acceptedAnswer']['text'], unescape(html))
+        self.assertContains(self.client.get('/rainwater-harvesting/'), 'href="/emergency-water/"')
+        self.assertContains(self.client.get('/'), 'href="/emergency-water/"')
+
+    @patch('contact.views.send_branded_notification')
+    def test_uk_wide_kit_enquiry_preserves_product_interest(self, notify):
+        response = self.client.post('/contact/?interest=emergency-kit-1000l', {
+            'name': 'Example Customer', 'email': 'customer@example.com',
+            'phone_number': '', 'postcode': 'W1A 1AA',
+            'subject': 'emergency-kit-1000l', 'message': 'Please register my interest.',
+        })
+        self.assertRedirects(response, '/contact/?success=1')
+        enquiry = Contact.objects.get()
+        self.assertEqual(enquiry.subject, 'Rainwater Harvesting')
+        self.assertIn('Home Emergency Water Kit (pre-launch)', enquiry.message)
+        self.assertIn('Home Emergency Water Kit', notify.call_args.kwargs['subject'])
+
+    def test_tank_resilience_remains_local(self):
+        data = {'name': 'Example Customer', 'email': 'customer@example.com',
+                'phone_number': '', 'postcode': 'W1A 1AA',
+                'subject': 'tank-resilience-addon', 'message': 'Please register my interest.'}
+        self.assertIn('postcode', ContactForm(data=data).errors)
+        data['postcode'] = 'TQ10 9AB'
+        form = ContactForm(data=data)
+        self.assertTrue(form.is_valid(), form.errors)
 
     def test_homepage_presents_both_service_routes(self):
         response = self.client.get('/')
@@ -326,7 +370,7 @@ class ContactPageTests(TestCase):
 
         self.assertEqual(
             choices,
-            ['', 'Garden', 'Property', 'Rainwater Harvesting', 'Other'],
+            ['', 'Garden', 'Property', 'Rainwater Harvesting', 'Other', 'emergency-kit-1000l', 'tank-resilience-addon'],
         )
 
     def test_rainwater_subject_is_valid(self):
