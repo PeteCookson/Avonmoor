@@ -20,6 +20,11 @@
     let map;
     let roofPolygon;
     let mapLoadTimer;
+    const coverageNotice = document.getElementById('rainfall-coverage-notice');
+    let coveragePending = false;
+    let outsideGrid = Boolean(coverageNotice && !coverageNotice.hidden);
+    let coverageSequence = 0;
+    let coverageTimer;
 
     function hasCoordinates() {
         return (
@@ -33,7 +38,43 @@
     }
 
     function updateSubmitAvailability() {
-        if (submitButton) submitButton.disabled = !hasCoordinates();
+        if (submitButton) submitButton.disabled = !hasCoordinates() || coveragePending || outsideGrid;
+    }
+
+    function checkCoverage(latitude, longitude) {
+        if (!coverageNotice) return;
+        const sequence = ++coverageSequence;
+        window.clearTimeout(coverageTimer);
+        coveragePending = true;
+        updateSubmitAvailability();
+        coverageTimer = window.setTimeout(async function () {
+            try {
+                const query = new URLSearchParams({
+                    latitude: String(latitude), longitude: String(longitude)
+                });
+                const response = await fetch(coverageNotice.dataset.coverageUrl + '?' + query,
+                    { headers: { Accept: 'application/json' } });
+                const payload = await response.json();
+                if (!response.ok || typeof payload.covered !== 'boolean') throw new Error('Coverage lookup unavailable');
+                if (sequence !== coverageSequence) return;
+                outsideGrid = !payload.covered;
+                coverageNotice.hidden = !outsideGrid;
+            } catch (error) {
+                // A network error is not a missing grid. The server still validates the calculation.
+                if (sequence !== coverageSequence) return;
+                outsideGrid = false;
+                coverageNotice.hidden = true;
+            } finally {
+                if (sequence === coverageSequence) {
+                    coveragePending = false;
+                    updateSubmitAvailability();
+                }
+            }
+        }, 180);
+    }
+
+    function checkCurrentCoverage() {
+        if (hasCoordinates()) checkCoverage(latitudeInput.value, longitudeInput.value);
     }
 
     function setLocationMethod(method) {
@@ -135,6 +176,7 @@
             longitudeInput.value = longitude.toFixed(6);
             setLocationMethod('postcode');
             markManualAreaReady();
+            checkCurrentCoverage();
             setFallbackStatus(
                 'Postcode location ready. Enter the horizontal roof area below.',
                 false
@@ -158,6 +200,7 @@
         showManualFallback('Choose the postcode fallback to continue without the map.');
         if (hasCoordinates() && locationMethodInput && locationMethodInput.value === 'postcode') {
             markManualAreaReady();
+            checkCurrentCoverage();
             setFallbackStatus(
                 'Postcode location ready. Enter the horizontal roof area below.',
                 false
@@ -181,10 +224,16 @@
 
         if (!hasPolygon) {
             polygonInput.value = '';
+            if (coverageNotice && coordinates.length) {
+                const last = coordinates[coordinates.length - 1];
+                latitudeInput.value = Number(last[1]).toFixed(6);
+                longitudeInput.value = Number(last[0]).toFixed(6);
+            }
             areaOutput.textContent = coordinates.length
                 ? coordinates.length + ' of 3+ points'
                 : 'No outline';
             areaInput.readOnly = false;
+            checkCurrentCoverage();
             updateSubmitAvailability();
             return;
         }
@@ -211,12 +260,19 @@
         if (areaField) areaField.classList.remove('manual-area-active');
         areaOutput.textContent = area.toFixed(1) + ' m²';
         setMessage('Outline measured. Drag any point to refine it.', false);
+        checkCurrentCoverage();
         updateSubmitAvailability();
     }
 
     function addPoint(event) {
+        if (coverageNotice) {
+            latitudeInput.value = event.latLng.lat().toFixed(6);
+            longitudeInput.value = event.latLng.lng().toFixed(6);
+            setLocationMethod('map');
+        }
         roofPolygon.getPath().push(event.latLng);
         syncMeasurement();
+        checkCoverage(event.latLng.lat(), event.latLng.lng());
     }
 
     function initialisePolygon() {
@@ -282,6 +338,7 @@
             latitudeInput.value = latitude.toFixed(6);
             longitudeInput.value = longitude.toFixed(6);
             setMessage('Tap around the roof corners to draw the catchment.', false);
+            checkCurrentCoverage();
             updateSubmitAvailability();
             return;
         }
@@ -298,6 +355,7 @@
                     longitudeInput.value = location.lng().toFixed(6);
                     setLocationMethod('map');
                     setMessage('Check the property, then tap around the roof corners.', false);
+                    checkCurrentCoverage();
                     updateSubmitAvailability();
                     return;
                 }
