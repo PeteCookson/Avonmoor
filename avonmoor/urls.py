@@ -34,6 +34,7 @@ urlpatterns = [
         contact_views.rainwater_harvesting_view,
         name='rainwater_harvesting',
     ),
+    path('emergency-water/', contact_views.emergency_water_view, name='emergency_water'),
     path('contact/', contact_views.contact_view, name='contact'),
     path('privacy/', contact_views.privacy_view, name='privacy'),
     path('accounts/', include('django.contrib.auth.urls')),
