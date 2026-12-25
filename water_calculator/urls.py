@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     PropertyStepView,
+    RainfallCoverageView,
     PostcodeLocationView,
     ResultsView,
     RoofMeasureStepView,
@@ -21,6 +22,7 @@ urlpatterns = [
         PostcodeLocationView.as_view(),
         name='postcode-location',
     ),
+    path('rainfall-coverage/', RainfallCoverageView.as_view(), name='rainfall-coverage'),
     path('results/', ResultsView.as_view(), name='results'),
     path('unlock-results/', SurveyRequestView.as_view(), name='unlock-results'),
     path(
