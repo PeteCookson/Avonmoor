@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url><loc>https://www.avonmoor.co.uk{% url 'home' %}</loc></url>
+    <url><loc>https://www.avonmoor.co.uk{% url 'garden_property' %}</loc></url>
+    <url><loc>https://www.avonmoor.co.uk{% url 'rainwater_harvesting' %}</loc></url>
+    <url><loc>https://www.avonmoor.co.uk{% url 'water_calculator:start' %}</loc></url>
+    <url><loc>https://www.avonmoor.co.uk{% url 'contact' %}</loc></url>
+    <url><loc>https://www.avonmoor.co.uk{% url 'privacy' %}</loc></url>
+</urlset>
