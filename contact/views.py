@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from avonmoor.email_notifications import send_branded_notification
 
-from .forms import ContactForm
+from .forms import ContactForm, EMERGENCY_INTERESTS
 
 
 logger = logging.getLogger(__name__)
@@ -22,6 +22,10 @@ def garden_property_view(request):
 
 def rainwater_harvesting_view(request):
     return render(request, 'rainwater_harvesting.html')
+
+
+def emergency_water_view(request):
+    return render(request, 'emergency_water.html')
 
 
 def privacy_view(request):
@@ -44,6 +48,7 @@ def contact_view(request):
                 notification_type = 'other'
                 subject_label = 'GENERAL'
 
+            service = EMERGENCY_INTERESTS.get(form.enquiry_interest, service)
             subject = (
                 f'{subject_label} ENQUIRY — {service} — '
                 f'{enquiry.postcode} — {enquiry.name}'
@@ -77,9 +82,9 @@ def contact_view(request):
             'property': 'Property',
             'rainwater': 'Rainwater Harvesting',
         }
-        form = ContactForm(
-            initial={'subject': initial_subjects.get(request.GET.get('service'))}
-        )
+        interest = request.GET.get('interest')
+        initial_subject = interest if interest in EMERGENCY_INTERESTS else initial_subjects.get(request.GET.get('service'))
+        form = ContactForm(initial={'subject': initial_subject})
 
     success = request.GET.get('success', False)
 
