@@ -153,6 +153,34 @@ class PublicCalculatorJourneyTests(TestCase):
         self.assertContains(response, 'img/favicon-32x32.png')
         self.assertEqual(CustomerSurveyLead.objects.count(), 0)
 
+    def test_coverage_endpoint_matches_rainfall_lookup(self):
+        self.client.post(reverse('water_calculator:start'), {
+            'address_line_1': '1 Test Lane', 'town': 'South Brent', 'postcode': 'TQ10 9AB',
+        })
+        url = reverse('water_calculator:rainfall-coverage')
+        for latitude, longitude, covered in (
+            ('50.426', '-3.834', True), ('51.507', '-0.128', False),
+        ):
+            response = self.client.get(url, {'latitude': latitude, 'longitude': longitude})
+            self.assertEqual(response.json(), {'covered': covered})
+        self.assertEqual(self.client.get(url, {'latitude': 'nan', 'longitude': '0'}).status_code, 400)
+
+    def test_outside_grid_submission_shows_emergency_water_link(self):
+        self.client.post(reverse('water_calculator:start'), {
+            'address_line_1': '1 Test Lane', 'postcode': 'SW1A 1AA',
+        })
+        response = self.client.post(reverse('water_calculator:measure'), {
+            'map_latitude': '51.507000', 'map_longitude': '-0.128000',
+            'location_method': 'postcode', 'area_m2': '80.00',
+            'roof_material': 'slate_tile', 'intended_use': 'garden',
+            'has_existing_collection': 'False', 'polygon': '',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['outside_grid'])
+        self.assertContains(response, 'Outside our South Devon rainfall grid')
+        self.assertContains(response, 'href="/emergency-water/"')
+        self.assertNotIn('water_calculator_estimate', self.client.session)
+
     def test_property_step_redirects_to_map_measurement(self):
         response = self.client.post(
             reverse('water_calculator:start'),
