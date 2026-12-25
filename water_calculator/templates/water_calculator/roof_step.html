@@ -33,6 +33,12 @@
             <div class="map-unavailable"><strong>The aerial map is unavailable.</strong> You can still calculate using your postcode and a manual roof area.</div>
             {% endif %}
 
+            <div id="rainfall-coverage-notice" class="manual-location-fallback" role="status" aria-live="polite" data-coverage-url="{% url 'water_calculator:rainfall-coverage' %}"{% if not outside_grid %} hidden{% endif %}>
+                <h2>Outside our South Devon rainfall grid</h2>
+                <p>Our high-resolution 1 km Met Office map currently covers <strong>South Devon and the South Hams</strong>—where Avonmoor designs and installs rainwater harvesting systems.</p>
+                <p>Anywhere in the UK and interested in emergency water preparedness? Explore our <a href="{% url 'emergency_water' %}">UK-wide Emergency Water Purification Kits →</a> (in development).</p>
+            </div>
+
             <div id="manual-location-fallback" class="manual-location-fallback" data-postcode="{{ property.postcode }}" data-lookup-url="{% url 'water_calculator:postcode-location' %}"{% if google_maps_api_key %} hidden{% endif %}>
                 <h2>Use the Postcode Fallback</h2>
                 <p>We will use the centre of {{ property.postcode }} as an approximate location for rainfall matching. Enter the horizontal roof area below; a site survey would confirm both.</p>
@@ -55,5 +61,5 @@
 </section>
 {% endblock %}
 {% block scripts %}
-<script src="{% static 'js/roof_measure.js' %}?v=20260901-2" defer></script>
+<script src="{% static 'js/roof_measure.js' %}?v=20261225-1" defer></script>
 {% endblock %}
