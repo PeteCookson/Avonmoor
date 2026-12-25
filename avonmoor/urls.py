@@ -16,11 +16,13 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
+from django.views.generic import TemplateView
 from contact import views as contact_views
 from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
+    path('sitemap.xml', TemplateView.as_view(template_name='sitemap.xml', content_type='application/xml'), name='sitemap'),
     path('', contact_views.home_view, name='home'),
     path(
         'garden-property-maintenance/',
