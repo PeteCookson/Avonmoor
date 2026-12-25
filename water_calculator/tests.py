@@ -145,6 +145,9 @@ class PublicCalculatorJourneyTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'How much rainwater is your roof losing?')
+        self.assertContains(response, '<title>South Devon Rainwater Harvesting Calculator (Met Office Data) | Avonmoor</title>')
+        self.assertContains(response, 'Draw your roof outline to calculate annual rainwater yield and tank size across South Devon using 1 km Met Office rainfall data. Free 2-minute tool.')
+        self.assertContains(response, 'Trace your roof area anywhere across South Devon and the South Hams to calculate how many litres of rainwater your property can collect each year.')
         self.assertContains(response, 'href="/" class="brand-logo"')
         self.assertContains(response, 'img/favicon.ico')
         self.assertContains(response, 'img/favicon-32x32.png')
