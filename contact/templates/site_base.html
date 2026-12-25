@@ -35,6 +35,7 @@
     }
     </script>
     {% endif %}
+    {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -78,6 +79,7 @@
                     <a href="https://www.youtube.com/@Avonmoor" target="_blank" rel="noreferrer">YouTube</a>
                     <a href="https://www.tiktok.com/@avonmoor?_t=8myTGdBGY3F&amp;_r=1" target="_blank" rel="noreferrer">TikTok</a>
                 </nav>
+                <a href="{% url 'emergency_water' %}">Emergency Water</a>
                 <a href="{% url 'privacy' %}">Company Information &amp; Privacy</a>
                 <span>© AVONMOOR MMXXVI</span>
             </div>
