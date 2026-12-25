@@ -4,7 +4,11 @@ from django.core.validators import EmailValidator, MinLengthValidator
 from django.core.exceptions import ValidationError
 from .models import Contact
 
-POSTCODE_REGEX = re.compile(r'^[A-Z]{2}\d{2,}[A-Z]{2}$')
+POSTCODE_REGEX = re.compile(r'^(?:[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}|GIR0AA)$')
+EMERGENCY_INTERESTS = {
+    'emergency-kit-1000l': 'Home Emergency Water Kit (pre-launch)',
+    'tank-resilience-addon': 'Rainwater Tank Resilience Upgrade (pre-launch)',
+}
 UK_PHONE_REGEX = re.compile(r'^(\+44\s?7\d{3}|\(?07\d{3}\)?)\s?\d{3}\s?\d{3}$|^(\+44\s?1\d{3}|\(?01\d{3}\)?)\s?\d{3}\s?\d{3}$|^(\+44\s?2\d{3}|\(?02\d{3}\)?)\s?\d{3}\s?\d{3}$')
 LOCAL_SERVICE_OUTCODES = frozenset({'PL21', 'TQ10', 'TQ11'})
 LOCAL_SERVICE_SUBJECTS = frozenset({'Garden', 'Property', 'Other'})
@@ -44,11 +48,14 @@ class ContactForm(forms.ModelForm):
         # Postcode is required to enforce Avonmoor's service area. Email is
         # already required, so phone can remain optional without losing a
         # reliable reply route.
+        self.enquiry_interest = None
+        self.fields['subject'].choices = list(self.fields['subject'].choices) + list(EMERGENCY_INTERESTS.items())
         self.fields['postcode'].required = True
         self.fields['phone_number'].required = False
         self.fields['postcode'].help_text = (
             'Garden, Property and Other enquiries: TQ10, TQ11 and PL21. '
-            'Rainwater Harvesting: wider South Devon.'
+            'Rainwater Harvesting and tank resilience: wider South Devon. '
+            'Home Emergency Water Kit interest: UK-wide.'
         )
 
     def clean_postcode(self):
@@ -75,12 +82,18 @@ class ContactForm(forms.ModelForm):
         subject = self.cleaned_data['subject']
         if not subject:
             raise forms.ValidationError("Please select a subject.")
+        if subject in EMERGENCY_INTERESTS:
+            self.enquiry_interest = subject
+            # Keep the existing service category; record product interest separately in the message.
+            return 'Rainwater Harvesting'
         return subject
 
     def clean_message(self):
         message = self.cleaned_data['message']
         validator = MinLengthValidator(10)  # Minimum 10 characters for message
         validator(message)  # Raises ValidationError if message length is less than 10
+        if self.enquiry_interest:
+            message = f'Interest: {EMERGENCY_INTERESTS[self.enquiry_interest]}\n\n{message}'
         return message
 
     def clean(self):
@@ -102,6 +115,7 @@ class ContactForm(forms.ModelForm):
         elif (
             postcode
             and subject == 'Rainwater Harvesting'
+            and self.enquiry_interest != 'emergency-kit-1000l'
             and outcode not in BROAD_SERVICE_OUTCODES
         ):
             self.add_error(
