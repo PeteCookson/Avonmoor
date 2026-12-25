@@ -1,3 +1,6 @@
+import json
+import re
+from html import unescape
 from unittest.mock import patch
 
 from django.core import mail
@@ -21,6 +24,63 @@ class ContactPageTests(TestCase):
         self.assertNotContains(response, 'gateway-number')
         self.assertIsNotNone(finders.find('img/rainwater-country-house.webp'))
 
+    def test_core_page_seo_metadata_and_single_h1(self):
+        cases = (
+            ("/",
+             "Garden & Property Maintenance + Rainwater Harvesting | South Devon | Avonmoor",
+             "Practical garden maintenance, property repairs, and bespoke rainwater harvesting systems in South Brent, Buckfastleigh, Ivybridge, and across South Devon."),
+            ("/garden-property-maintenance/",
+             "Garden & Property Maintenance in South Brent, Ivybridge & Buckfastleigh | Avonmoor",
+             "Reliable local gardener and handyman services in South Brent (TQ10), Buckfastleigh (TQ11), and Ivybridge (PL21). Mowing, hedge cutting, clearances, and property repairs."),
+            ("/rainwater-harvesting/",
+             "Rainwater Harvesting Design & Installation in South Devon | Avonmoor",
+             "Capture and store roof rainwater for garden irrigation, grounds, and non-potable use across South Devon. Measure your roof with our free Met Office rainfall calculator."),
+        )
+        for path, title, description in cases:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                html = response.content.decode()
+                self.assertEqual(len(re.findall(r'<h1\b', html)), 1)
+                self.assertEqual(unescape(re.search(r'<title>(.*?)</title>', html).group(1)), title)
+                self.assertEqual(unescape(re.search(r'<meta name="description" content="([^"]*)">', html).group(1)), description)
+                self.assertEqual(unescape(re.search(r'<meta property="og:title" content="([^"]*)">', html).group(1)), title)
+                self.assertEqual(unescape(re.search(r'<meta property="og:description" content="([^"]*)">', html).group(1)), description)
+
+    def test_local_business_schema_is_in_home_and_contact_head_only(self):
+        for path in ('/', '/contact/', '/garden-property-maintenance/', '/rainwater-harvesting/', '/privacy/'):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                html = response.content.decode()
+                self.assertEqual(len(re.findall(r'<h1\b', html)), 1)
+                head = html.split('</head>', 1)[0]
+                schemas = re.findall(r'<script type="application/ld\+json">\s*(.*?)\s*</script>', head, re.S)
+                if path in ('/', '/contact/'):
+                    self.assertEqual(len(schemas), 1)
+                    schema = json.loads(schemas[0])
+                    self.assertEqual(schema['@type'], 'LocalBusiness')
+                    self.assertEqual(schema['name'], 'Avonmoor')
+                    self.assertEqual(schema['url'], 'https://www.avonmoor.co.uk')
+                    self.assertEqual(schema['email'], 'hello@avonmoor.co.uk')
+                    self.assertEqual(schema['address']['addressLocality'], 'South Brent')
+                    self.assertEqual(schema['address']['addressRegion'], 'Devon')
+                    self.assertEqual(schema['address']['addressCountry'], 'United Kingdom')
+                    self.assertEqual(schema['areaServed'], ['South Brent', 'Buckfastleigh', 'Ivybridge', 'Totnes', 'South Hams', 'South Devon'])
+                else:
+                    self.assertEqual(schemas, [])
+
+    def test_new_sections_and_calculator_link(self):
+        home = self.client.get('/')
+        self.assertContains(home, 'How much rainwater is your roof losing?')
+        self.assertContains(home, 'href="/rainwater-calculator/"')
+        garden = self.client.get('/garden-property-maintenance/')
+        self.assertContains(garden, 'Ugborough, Diptford, Rattery, and Dean Prior')
+        water = self.client.get('/rainwater-harvesting/')
+        self.assertContains(water, 'Where harvested rainwater makes the biggest difference')
+        self.assertContains(water, 'Properties on private water supplies')
+        self.assertContains(water, 'href="/contact/?service=rainwater"')
+
     def test_footer_preserves_all_socials_and_roman_year(self):
         response = self.client.get('/')
 
@@ -38,7 +98,7 @@ class ContactPageTests(TestCase):
         response = self.client.get('/garden-property-maintenance/')
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Looking after the place you love.')
+        self.assertContains(response, 'Garden &amp; Property Maintenance in South Brent &amp; South Devon')
         self.assertContains(response, 'South Brent')
         self.assertNotContains(response, 'Non-gas')
 
@@ -47,7 +107,7 @@ class ContactPageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Tell us what you need.')
-        self.assertNotContains(response, 'South Brent')
+        self.assertNotIn('South Brent', response.content.decode().split('<body', 1)[1])
         self.assertContains(response, 'css/contact.css?v=20260902-6')
         self.assertNotContains(response, '<p class="eyebrow">Avonmoor</p>')
         self.assertContains(
@@ -58,8 +118,7 @@ class ContactPageTests(TestCase):
     def test_rainwater_page_uses_new_service_message_and_image(self):
         response = self.client.get('/rainwater-harvesting/')
 
-        self.assertContains(response, 'Store the rain when it falls.')
-        self.assertContains(response, 'Use it when it doesn’t.')
+        self.assertContains(response, 'Rainwater Harvesting Design &amp; Installation in South Devon')
         stylesheet = finders.find('css/contact.css')
         with open(stylesheet, encoding='utf-8') as css_file:
             self.assertIn('rainwater-country-house.webp', css_file.read())
@@ -277,9 +336,9 @@ class ContactPageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Company Information &amp; Privacy')
-        self.assertContains(response, 'Company number 04655485')
+        self.assertContains(response, 'Company number 15569989')
         self.assertContains(response, 'Victoria Cottage')
-        self.assertContains(response, 'Avonmoor Ltd, company number 04655485, is the data controller')
+        self.assertContains(response, 'Avonmoor Ltd, company number 15569989, is the data controller')
         self.assertContains(response, 'held in an essential website session for up to one hour')
         self.assertContains(response, 'Postcodes.io')
         self.assertContains(response, 'linked to the resulting survey')
