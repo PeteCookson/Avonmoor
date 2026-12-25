@@ -4,6 +4,7 @@
     <url><loc>https://www.avonmoor.co.uk{% url 'garden_property' %}</loc></url>
     <url><loc>https://www.avonmoor.co.uk{% url 'rainwater_harvesting' %}</loc></url>
     <url><loc>https://www.avonmoor.co.uk{% url 'water_calculator:start' %}</loc></url>
+    <url><loc>https://www.avonmoor.co.uk{% url 'emergency_water' %}</loc></url>
     <url><loc>https://www.avonmoor.co.uk{% url 'contact' %}</loc></url>
     <url><loc>https://www.avonmoor.co.uk{% url 'privacy' %}</loc></url>
 </urlset>
