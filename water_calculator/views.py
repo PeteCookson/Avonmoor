@@ -1,4 +1,5 @@
 import json
+import math
 import re
 from decimal import Decimal
 from urllib.error import HTTPError, URLError
@@ -19,6 +20,7 @@ from avonmoor.email_notifications import send_branded_notification
 from .forms import PropertyForm, RoofEstimateForm, SurveyRequestForm
 from .models import CustomerSurveyLead
 from .services import RainfallUnavailable, build_public_estimate
+from water_survey.services.rainfall import find_nearest_rainfall_point
 
 
 PROPERTY_SESSION_KEY = 'water_calculator_property'
@@ -89,6 +91,23 @@ class PostcodeLocationView(View):
         return JsonResponse(location)
 
 
+class RainfallCoverageView(View):
+    """Use the same cached grid match as the public yield calculation."""
+    def get(self, request):
+        if not request.session.get(PROPERTY_SESSION_KEY):
+            return JsonResponse({'error': 'Start with the property address.'}, status=400)
+        try:
+            latitude = float(request.GET.get('latitude', ''))
+            longitude = float(request.GET.get('longitude', ''))
+            if not (math.isfinite(latitude) and math.isfinite(longitude)
+                    and -90 <= latitude <= 90 and -180 <= longitude <= 180):
+                raise ValueError
+        except (TypeError, ValueError):
+            return JsonResponse({'error': 'Invalid coordinates.'}, status=400)
+        point, _distance = find_nearest_rainfall_point(latitude, longitude)
+        return JsonResponse({'covered': point is not None})
+
+
 class PropertyStepView(View):
     template_name = 'water_calculator/property_step.html'
 
@@ -117,7 +136,7 @@ class RoofMeasureStepView(View):
             return redirect('water_calculator:start')
         return super().dispatch(request, *args, **kwargs)
 
-    def get_context(self, form):
+    def get_context(self, form, outside_grid=False):
         address = ', '.join(
             part
             for part in (
@@ -133,6 +152,7 @@ class RoofMeasureStepView(View):
             'property': self.property_data,
             'map_address': address,
             'google_maps_api_key': settings.GOOGLE_MAPS_API_KEY,
+            'outside_grid': outside_grid,
         }
 
     def get(self, request):
@@ -144,6 +164,7 @@ class RoofMeasureStepView(View):
 
     def post(self, request):
         form = RoofEstimateForm(request.POST)
+        outside_grid = False
         if form.is_valid():
             try:
                 estimate = build_public_estimate(
@@ -151,12 +172,13 @@ class RoofMeasureStepView(View):
                 )
             except RainfallUnavailable as error:
                 form.add_error(None, str(error))
+                outside_grid = True
             else:
                 request.session[ESTIMATE_SESSION_KEY] = estimate
                 request.session.pop(REPORT_UNLOCKED_SESSION_KEY, None)
                 request.session.pop(LEAD_REFERENCE_SESSION_KEY, None)
                 return redirect('water_calculator:results')
-        return render(request, self.template_name, self.get_context(form))
+        return render(request, self.template_name, self.get_context(form, outside_grid))
 
 
 class ResultsView(View):
