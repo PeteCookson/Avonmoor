@@ -1,17 +1,17 @@
 {% extends 'site_base.html' %}
-{% block title %}Garden & Property Maintenance | Avonmoor{% endblock %}
-{% block meta_description %}Reliable garden and property maintenance in South Brent and across South Devon.{% endblock %}
-{% block og_title %}Garden & Property Maintenance | Avonmoor{% endblock %}
-{% block og_description %}Reliable garden and property maintenance in South Brent and across South Devon.{% endblock %}
+{% block title %}Garden &amp; Property Maintenance in South Brent, Ivybridge &amp; Buckfastleigh | Avonmoor{% endblock %}
+{% block meta_description %}Reliable local gardener and handyman services in South Brent (TQ10), Buckfastleigh (TQ11), and Ivybridge (PL21). Mowing, hedge cutting, clearances, and property repairs.{% endblock %}
+{% block og_title %}Garden &amp; Property Maintenance in South Brent, Ivybridge &amp; Buckfastleigh | Avonmoor{% endblock %}
+{% block og_description %}Reliable local gardener and handyman services in South Brent (TQ10), Buckfastleigh (TQ11), and Ivybridge (PL21). Mowing, hedge cutting, clearances, and property repairs.{% endblock %}
 {% block body_class %}service-page garden-service-page{% endblock %}
 {% block content %}
 <section class="service-hero garden-hero">
     <div class="page-shell service-hero-grid">
         <div class="service-hero-copy">
-            <p class="eyebrow">Garden &amp; Property Maintenance</p>
-            <h1>Looking after the place you love.</h1>
-            <p class="service-lede">Reliable, practical maintenance for gardens, grounds and properties across South Devon.</p>
-            <div class="button-row"><a class="button button-copper" href="{% url 'contact' %}">Discuss the work</a></div>
+            <p class="eyebrow">Garden &amp; Property Maintenance · TQ10, TQ11 &amp; PL21</p>
+            <h1>Garden &amp; Property Maintenance in South Brent &amp; South Devon</h1>
+            <p class="service-lede">Reliable, practical care for gardens, grounds, and everyday property repairs across South Brent, Buckfastleigh, Ivybridge, and surrounding villages.</p>
+            <div class="button-row"><a class="button button-copper" href="{% url 'contact' %}">Discuss the work →</a></div>
         </div>
     </div>
 </section>
@@ -20,23 +20,37 @@
         <div>
             <p class="eyebrow">Garden Care</p>
             <h2>Keep the outside under control.</h2>
+            <p>Regular scheduled maintenance or one-off tidy-ups for domestic gardens, rural plots, and holiday properties:</p>
             <ul class="service-list">
-                <li>Mowing and edging</li><li>Hedge cutting</li><li>Scrub cutting and clearance</li><li>Weeding and pruning</li><li>Lawn renovation</li>
+                <li><strong>Lawn mowing and edging</strong> — regular cuts and neat borders</li>
+                <li><strong>Hedge cutting and shaping</strong> — seasonal trimming and height reductions</li>
+                <li><strong>Scrub cutting and garden clearance</strong> — reclaiming overgrown areas, brambles, and rough ground</li>
+                <li><strong>Weeding, border care, and pruning</strong> — keeping beds and shrubs healthy year-round</li>
+                <li><strong>Lawn renovation</strong> — scarifying, overseeding, and turf repairs</li>
             </ul>
         </div>
         <div>
             <p class="eyebrow">Property Care</p>
             <h2>Sort the jobs that keep piling up.</h2>
+            <p>Practical, tidy indoor and outdoor handyman work so you don't have to juggle multiple trades for smaller jobs:</p>
             <ul class="service-list">
-                <li>Painting and decorating</li><li>Shelving, blinds and wall hanging</li><li>General handyman work</li><li>Minor plumbing</li><li>Appliance installation</li>
+                <li><strong>Painting and decorating</strong> — interior rooms, woodwork, and exterior touch-ups</li>
+                <li><strong>Shelving, blinds, and wall hanging</strong> — secure fittings on stone, brick, or plasterboard walls</li>
+                <li><strong>General handyman repairs</strong> — doors, locks, fencing, gates, and minor timber repairs</li>
+                <li><strong>Minor plumbing</strong> — dripping taps, toilet cisterns, outside taps, and basic pipework</li>
+                <li><strong>Appliance installation</strong> — fitting and connecting domestic kitchen and utility appliances</li>
             </ul>
         </div>
     </div>
 </section>
 <section class="service-cta">
     <div class="page-shell service-cta-inner">
-        <div><p class="eyebrow">Based in South Brent · Serving Surrounding Areas</p><h2>Tell us what needs doing.</h2></div>
-        <a class="button button-copper" href="{% url 'contact' %}">Make an enquiry</a>
+        <div>
+            <p class="eyebrow">Local Coverage</p>
+            <h2>Based in South Brent · Serving TQ10, TQ11 &amp; PL21</h2>
+            <p>We carry out regular garden and property maintenance across <strong>South Brent, Buckfastleigh, Ivybridge, Ugborough, Diptford, Rattery, and Dean Prior</strong>. Not sure if you're in our patch? Send your postcode and what needs doing.</p>
+        </div>
+        <a class="button button-copper" href="{% url 'contact' %}">Make an enquiry →</a>
     </div>
 </section>
 {% endblock %}
