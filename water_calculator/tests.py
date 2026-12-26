@@ -140,6 +140,15 @@ class PublicCalculatorJourneyTests(TestCase):
             },
         )
 
+    def test_calculator_event_only_after_success_with_consent(self):
+        self._complete_estimate()
+        results = reverse('water_calculator:results')
+        self.assertNotContains(self.client.get(results), 'data-event="avonmoor_calculator_complete"')
+        self.client.cookies['avonmoor_analytics_v1'] = 'allow'
+        self._complete_estimate()
+        self.assertContains(self.client.get(results), 'data-event="avonmoor_calculator_complete"')
+        self.assertNotContains(self.client.get(results), 'data-event="avonmoor_calculator_complete"')
+
     def test_start_page_is_public_and_does_not_create_a_lead(self):
         response = self.client.get(reverse('water_calculator:start'))
 
