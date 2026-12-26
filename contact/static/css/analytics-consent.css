@@ -1,0 +1,16 @@
+#avonmoor-analytics-consent [hidden], #avonmoor-analytics-consent[hidden] { display: none !important; }
+#avonmoor-analytics-consent { font: 400 14px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.analytics-consent-panel {
+    position: fixed; z-index: 10000; bottom: 48px; right: 16px;
+    width: min(390px, calc(100vw - 32px)); box-sizing: border-box;
+    background: #F4F2ED; color: #1A303D; padding: 18px;
+    border: 1px solid #CD7F32; box-shadow: 0 4px 18px rgba(26,48,61,.19);
+    border-radius: 4px;
+}
+.analytics-consent-panel h2 { font: 400 20px/1.25 "Helvetica Neue", Helvetica, Arial, sans-serif; margin: 0 0 8px; color: #1A303D; }
+.analytics-consent-panel p { font-size: 14px; margin: 0 0 14px; }
+.analytics-consent-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.analytics-consent-actions button { flex: 1 1 140px; padding: 9px 10px; font: inherit; border: 1px solid #1A303D; background: #1A303D; color: white; border-radius: 3px; cursor: pointer; }
+.analytics-consent-panel a { color: #1A303D; font-size: 13px; }
+.analytics-consent-settings { position: fixed; bottom: 10px; right: 16px; z-index: 9999; padding: 5px 10px; font: 400 12px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif; background: #1A303D; color: white; border: 1px solid #CD7F32; border-radius: 3px; cursor: pointer; }
+#avonmoor-analytics-consent button:focus-visible, #avonmoor-analytics-consent a:focus-visible { outline: 2px solid #CD7F32; outline-offset: 3px; }
