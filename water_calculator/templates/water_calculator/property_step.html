@@ -19,6 +19,7 @@
     <div class="step-label"><span>1</span><div><strong>Property</strong><small>Step 1 of 3</small></div></div>
     <h2>Start with the property address</h2>
     <p class="lede">We use the address temporarily to find the roof and its nearest long-term rainfall grid point. It is only added to our customer records if you choose to unlock the detailed results with your contact details.</p>
+    <p><strong>Example:</strong> a 100 m² roof receiving 1,000 mm of annual rainfall could collect around 83,000 litres per year after illustrative runoff and system losses. Your own estimate depends on local rainfall and roof details.</p>
     <form method="post" class="stacked-form calculator-form">
         {% csrf_token %}
         {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}

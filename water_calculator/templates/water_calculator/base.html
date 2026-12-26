@@ -7,12 +7,17 @@
     <meta name="theme-color" content="#1A303D">
     <meta name="description" content="{% block meta_description %}Estimate how much rainwater your roof could harvest using local Met Office rainfall data.{% endblock %}">
     <title>{% block title %}Rainwater calculator{% endblock %} | Avonmoor</title>
+    {% if request.resolver_match.url_name == "start" %}
+    <link rel="canonical" href="https://www.avonmoor.co.uk{% url 'water_calculator:start' %}">
+    {% else %}
+    <meta name="robots" content="noindex, follow">
+    {% endif %}
     <link rel="apple-touch-icon" sizes="180x180" href="{% static 'img/apple-touch-icon.png' %}">
     <link rel="icon" href="{% static 'img/favicon.ico' %}" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32x32.png' %}">
     <link rel="icon" type="image/png" sizes="16x16" href="{% static 'img/favicon-16x16.png' %}">
     <link rel="stylesheet" href="{% static 'css/water_survey.css' %}?v=20260902-2">
-    <link rel="stylesheet" href="{% static 'css/water_calculator.css' %}?v=20260902-2">
+    <link rel="stylesheet" href="{% static 'css/water_calculator.css' %}?v=20261226-2">
     {% if not request.user.is_authenticated %}
     <link rel="stylesheet" href="{% static 'css/analytics-consent.css' %}">
     {% endif %}
@@ -21,7 +26,7 @@
     <header class="app-header calculator-header">
         <div class="brand">
             <a href="{% url 'home' %}" class="brand-logo" aria-label="Avonmoor home">
-                <img class="brand-master" src="{% static 'img/avonmoor-master-horizontal-dark.svg' %}" alt="Avonmoor">
+                <img class="brand-master" src="{% static 'img/avonmoor-master-horizontal-dark.svg' %}" width="1245" height="471" alt="Avonmoor">
             </a>
             <a class="brand-workspace" href="{% url 'water_calculator:start' %}">Rainwater Calculator</a>
         </div>

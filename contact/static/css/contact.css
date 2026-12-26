@@ -60,6 +60,9 @@ h3 { margin-bottom: 10px; font-size: 22px; font-weight: 500; line-height: 1.2; }
 .home-intro { padding: clamp(70px, 10vw, 130px) 0 clamp(52px, 7vw, 92px); }
 .home-intro-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .55fr); align-items: end; gap: clamp(40px, 8vw, 110px); }
 .home-intro h1 { max-width: 890px; }
+/* Use existing brand navy on paper and white on navy for readable eyebrows. */
+.home-intro .eyebrow { color: var(--navy); }
+.home-principles .eyebrow { color: var(--white); }
 .home-lede { max-width: 390px; margin-bottom: 3px; color: var(--ink-soft); font-size: 19px; }
 .service-gateway { padding-bottom: clamp(72px, 10vw, 130px); }
 .gateway-grid { display: grid; grid-template-columns: 1fr 1fr; }
@@ -127,7 +130,8 @@ h3 { margin-bottom: 10px; font-size: 22px; font-weight: 500; line-height: 1.2; }
 .garden-service-page .service-cta .eyebrow { color: var(--garden-lime); margin-bottom: 8px; }
 .garden-service-page .service-cta h2 { font-size: clamp(24px, 2.8vw, 32px); font-weight: 400; line-height: 1.2; margin-bottom: 12px; }
 .garden-service-page .service-cta p:last-child { margin: 0; font-size: 16px; font-weight: 400; }
-.garden-service-page .service-cta .button { flex: 0 0 auto; white-space: nowrap; }
+.garden-service-page .service-cta .button { flex: 0 0 auto; white-space: normal; }
+.garden-service-page .service-columns .text-link { margin-top: 12px; }
 
 .contact-intro { padding: clamp(72px, 10vw, 130px) 0; }
 .contact-intro-grid { display: grid; grid-template-columns: 1.15fr .65fr; gap: clamp(42px, 10vw, 130px); align-items: end; }
@@ -199,6 +203,10 @@ h3 { margin-bottom: 10px; font-size: 22px; font-weight: 500; line-height: 1.2; }
     .home-intro { padding-top: 58px; }
     .gateway-grid, .service-columns, .calculator-callout-grid, .process-grid, .form-grid, .site-footer-inner { grid-template-columns: 1fr; }
     .gateway-card { min-height: 450px; }
+    .gateway-garden::before { background-image: url('/static/img/house-mobile.webp'); }
+    .gateway-water::before { background-image: url('/static/img/rainwater-country-house-mobile.webp'); }
+    .garden-hero { background-image: url('/static/img/house-mobile.webp'); }
+    .water-hero { background-image: url('/static/img/rainwater-country-house-mobile.webp'); }
     .principles-grid { grid-template-columns: 1fr; }
     .principles-grid .eyebrow { grid-column: auto; }
     .service-hero { min-height: 620px; }

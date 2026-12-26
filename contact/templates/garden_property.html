@@ -16,7 +16,10 @@
             <p class="eyebrow">Garden &amp; Property Maintenance · South Devon</p>
             <h1>Garden &amp; Property Maintenance in South Brent &amp; South Devon</h1>
             <p class="service-lede">Reliable, practical care for gardens, grounds, and everyday property repairs across South Brent, Buckfastleigh, Ivybridge, and surrounding villages.</p>
-            <div class="button-row"><a class="button button-copper" href="{% url 'contact' %}">Discuss the work →</a></div>
+            <div class="button-row">
+                <a class="button button-copper" href="{% url 'contact' %}?service=garden">Request a garden maintenance quote →</a>
+                <a class="button button-outline-light" href="{% url 'contact' %}?service=property">Ask about property repairs →</a>
+            </div>
         </div>
     </div>
 </section>
@@ -33,6 +36,8 @@
                 <li><strong>Weeding, border care, and pruning</strong> — keeping beds and shrubs healthy year-round</li>
                 <li><strong>Lawn renovation</strong> — scarifying, overseeding, and turf repairs</li>
             </ul>
+            <p>Tell us whether you need a one-off tidy-up or regular visits. We can discuss weekly or fortnightly maintenance, depending on the garden and availability.</p>
+            <a class="text-link" href="{% url 'contact' %}?service=garden">Enquire about regular maintenance <span aria-hidden="true">→</span></a>
         </div>
         <div>
             <p class="eyebrow">Property Care</p>
@@ -45,6 +50,7 @@
                 <li><strong>Minor plumbing</strong> — dripping taps, toilet cisterns, outside taps, and basic pipework</li>
                 <li><strong>Appliance installation</strong> — fitting and connecting domestic kitchen and utility appliances</li>
             </ul>
+            <a class="text-link" href="{% url 'contact' %}?service=property">Request a property maintenance quote <span aria-hidden="true">→</span></a>
         </div>
     </div>
 </section>
@@ -55,7 +61,7 @@
             <h2>Based in South Brent</h2>
             <p>We carry out regular garden and property maintenance across South Brent, Buckfastleigh, Ivybridge, Ugborough, Diptford, Rattery and Dean Prior. Not sure if you're in our patch? Send your postcode and what needs doing.</p>
         </div>
-        <a class="button button-copper" href="{% url 'contact' %}">Make an enquiry →</a>
+        <a class="button button-copper" href="{% url 'contact' %}?service=garden">Enquire about spring bookings →</a>
     </div>
 </section>
 {% endblock %}

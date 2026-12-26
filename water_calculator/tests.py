@@ -149,6 +149,20 @@ class PublicCalculatorJourneyTests(TestCase):
         self.assertContains(self.client.get(results), 'data-event="avonmoor_calculator_complete"')
         self.assertNotContains(self.client.get(results), 'data-event="avonmoor_calculator_complete"')
 
+    def test_only_calculator_entry_is_indexable(self):
+        start = self.client.get(reverse('water_calculator:start'))
+        self.assertContains(start, '<link rel="canonical" href="https://www.avonmoor.co.uk/rainwater-calculator/">', html=True)
+        self.assertNotContains(start, 'name="robots"')
+        self.client.post(reverse('water_calculator:start'), {
+            'address_line_1': '1 Test Lane', 'town': 'South Brent', 'postcode': 'TQ10 9AB',
+        })
+        measure = self.client.get(reverse('water_calculator:measure'))
+        self.assertContains(measure, '<meta name="robots" content="noindex, follow">', html=True)
+        self.assertNotContains(measure, 'rel="canonical"')
+        self._complete_estimate()
+        result = self.client.get(reverse('water_calculator:results'))
+        self.assertContains(result, '<meta name="robots" content="noindex, follow">', html=True)
+
     def test_start_page_is_public_and_does_not_create_a_lead(self):
         response = self.client.get(reverse('water_calculator:start'))
 

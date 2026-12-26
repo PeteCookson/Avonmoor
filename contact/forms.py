@@ -29,9 +29,9 @@ class ContactForm(forms.ModelForm):
         model = Contact
         fields = ['name', 'email', 'phone_number', 'postcode', 'subject', 'message']
         widgets = {
-            'name': forms.TextInput(attrs={'placeholder': 'Name', 'class': 'form-control name-field'}),
-            'email': forms.EmailInput(attrs={'placeholder': 'Email', 'class': 'form-control email-field'}),
-            'phone_number': forms.TextInput(attrs={'placeholder': 'Phone', 'class': 'form-control phone-field'}),
+            'name': forms.TextInput(attrs={'placeholder': 'Name', 'class': 'form-control name-field', 'autocomplete': 'name'}),
+            'email': forms.EmailInput(attrs={'placeholder': 'Email', 'class': 'form-control email-field', 'autocomplete': 'email'}),
+            'phone_number': forms.TextInput(attrs={'placeholder': 'Phone', 'class': 'form-control phone-field', 'type': 'tel', 'autocomplete': 'tel'}),
             'postcode': forms.TextInput(attrs={'placeholder': 'Postcode', 'class': 'form-control postcode-field'}),
             'subject': forms.Select(attrs={'class': 'form-control subject-field'}, choices=[
                 ('', 'Enquiry Subject'),
@@ -45,13 +45,13 @@ class ContactForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Postcode is required to enforce Avonmoor's service area. Email is
-        # already required, so phone can remain optional without losing a
-        # reliable reply route.
+        # Keep the existing database field and validate the reply route at
+        # form level: a valid email OR a valid phone number is required.
         self.enquiry_interest = None
         self.fields['subject'].choices = list(self.fields['subject'].choices) + list(EMERGENCY_INTERESTS.items())
         self.fields['postcode'].required = True
         self.fields['phone_number'].required = False
+        self.fields['email'].required = False
         self.fields['postcode'].help_text = (
             'Garden, Property and Other enquiries: TQ10, TQ11 and PL21. '
             'Rainwater Harvesting and tank resilience: wider South Devon. '
@@ -69,7 +69,8 @@ class ContactForm(forms.ModelForm):
     def clean_email(self):
         email = self.cleaned_data['email']
         validator = EmailValidator()
-        validator(email)  # Raises ValidationError if email is not valid
+        if email:
+            validator(email)
         return email
 
     def clean_phone_number(self):
@@ -101,6 +102,10 @@ class ContactForm(forms.ModelForm):
         postcode = cleaned_data.get('postcode')
         subject = cleaned_data.get('subject')
         outcode = postcode[:-3] if postcode else None
+
+        if (not cleaned_data.get('email') and not cleaned_data.get('phone_number')
+                and 'email' not in self.errors and 'phone_number' not in self.errors):
+            raise ValidationError('Please provide an email address or phone number so we can reply.')
 
         if (
             postcode

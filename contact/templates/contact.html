@@ -26,6 +26,7 @@
             {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
             <form method="post" class="contact-form">
                 {% csrf_token %}
+                <p class="field-help">Provide an email address or phone number so we can reply. You only need to provide one.</p>
                 <div class="form-grid">
                     {% for field in form %}
                     <div class="field-group {% if field.name == 'message' %}field-wide{% endif %}">

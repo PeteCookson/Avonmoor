@@ -217,7 +217,7 @@ class ContactPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Tell us what you need.')
         self.assertNotIn('South Brent', response.content.decode().split('<body', 1)[1])
-        self.assertContains(response, 'css/contact.css?v=20261226-1')
+        self.assertContains(response, 'css/contact.css?v=20261226-2')
         self.assertNotContains(response, '<p class="eyebrow">Avonmoor</p>')
         self.assertContains(
             response,
@@ -457,3 +457,55 @@ class ContactPageTests(TestCase):
         response = self.client.get('/')
 
         self.assertContains(response, 'href="/privacy/"')
+
+    def test_public_canonicals_exclude_campaign_and_service_parameters(self):
+        for path in ('/', '/garden-property-maintenance/', '/rainwater-harvesting/',
+                     '/emergency-water/', '/contact/', '/privacy/', '/rainwater-calculator/'):
+            with self.subTest(path=path):
+                response = self.client.get(path + '?utm_source=beacon&service=garden')
+                self.assertContains(response, f'<link rel="canonical" href="https://www.avonmoor.co.uk{path}">', html=True)
+        self.assertContains(self.client.get('/contact/?success=1'),
+                            '<link rel="canonical" href="https://www.avonmoor.co.uk/contact/">', html=True)
+
+    def test_service_specific_ctas(self):
+        garden = self.client.get('/garden-property-maintenance/')
+        self.assertContains(garden, 'Request a garden maintenance quote')
+        self.assertContains(garden, 'href="/contact/?service=garden"')
+        self.assertContains(garden, 'href="/contact/?service=property"')
+        self.assertEqual(self.client.get('/contact/?service=property').context['form']['subject'].value(), 'Property')
+
+    def test_contact_requires_at_least_one_valid_reply_route(self):
+        data = {'name': 'Test Customer', 'email': '', 'phone_number': '',
+                'postcode': 'TQ10 9AB', 'subject': 'Garden',
+                'message': 'Please quote for maintenance.'}
+        form = ContactForm(data=data)
+        self.assertFalse(form.is_valid())
+        self.assertIn('email address or phone number', str(form.non_field_errors()))
+        form = ContactForm(data=dict(data, phone_number='07123 456 789'))
+        self.assertTrue(form.is_valid(), form.errors)
+        form = ContactForm(data=dict(data, email='customer@example.com'))
+        self.assertTrue(form.is_valid(), form.errors)
+        form = ContactForm(data=dict(data, phone_number='12345'))
+        self.assertFalse(form.is_valid())
+        self.assertIn('phone_number', form.errors)
+
+    def test_phone_only_enquiry_saves_and_sends_notification(self):
+        self.client.cookies['avonmoor_analytics_v1'] = 'allow'
+        response = self.client.post('/contact/?service=garden', {
+            'name': 'Test Customer', 'email': '', 'phone_number': '07123 456 789',
+            'postcode': 'TQ10 9AB', 'subject': 'Garden',
+            'message': 'Please quote for regular maintenance.',
+        })
+        self.assertRedirects(response, '/contact/?success=1', fetch_redirect_response=False)
+        enquiry = Contact.objects.get()
+        self.assertEqual(enquiry.email, '')
+        self.assertEqual(enquiry.phone_number, '07123 456 789')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].reply_to, [])
+        self.assertIn('07123 456 789', mail.outbox[0].body)
+        self.assertContains(self.client.get(response.url), 'data-event="avonmoor_garden_enquiry"')
+        self.assertNotContains(self.client.get(response.url), 'data-event="avonmoor_garden_enquiry"')
+
+    def test_mobile_hero_assets_are_available(self):
+        for filename in ('img/house-mobile.webp', 'img/rainwater-country-house-mobile.webp'):
+            self.assertIsNotNone(finders.find(filename))
