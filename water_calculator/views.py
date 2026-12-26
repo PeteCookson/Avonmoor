@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.views import View
 
 from avonmoor.email_notifications import send_branded_notification
+from avonmoor.public_analytics import queue_event, take_event
 
 from .forms import PropertyForm, RoofEstimateForm, SurveyRequestForm
 from .models import CustomerSurveyLead
@@ -177,6 +178,7 @@ class RoofMeasureStepView(View):
                 request.session[ESTIMATE_SESSION_KEY] = estimate
                 request.session.pop(REPORT_UNLOCKED_SESSION_KEY, None)
                 request.session.pop(LEAD_REFERENCE_SESSION_KEY, None)
+                queue_event(request, 'avonmoor_calculator_complete')
                 return redirect('water_calculator:results')
         return render(request, self.template_name, self.get_context(form, outside_grid))
 
@@ -199,6 +201,7 @@ class ResultsView(View):
             self.template_name,
             {
                 'estimate': estimate,
+                'analytics_event': take_event(request, 'calculator'),
                 'lead_form': SurveyRequestForm(),
                 'lead': lead,
                 'full_report_unlocked': bool(lead) or request.session.get(
@@ -314,6 +317,7 @@ class SurveyRequestView(View):
         )
         request.session[LEAD_REFERENCE_SESSION_KEY] = str(lead.reference)
         request.session[REPORT_UNLOCKED_SESSION_KEY] = True
+        queue_event(request, 'avonmoor_estimate_unlocked')
         messages.success(request, 'Your full rainwater estimate is now available.')
         return redirect(reverse('water_calculator:results'))
 
@@ -339,6 +343,7 @@ class SiteSurveyRequestView(View):
                 lead.status = CustomerSurveyLead.Status.SURVEY_REQUESTED
                 update_fields.append('status')
             lead.save(update_fields=update_fields)
+            queue_event(request, 'avonmoor_survey_requested')
 
             send_branded_notification(
                 subject=(
