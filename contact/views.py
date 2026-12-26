@@ -5,6 +5,7 @@ from django.http import HttpResponseRedirect
 from django.urls import reverse
 
 from avonmoor.email_notifications import send_branded_notification
+from avonmoor.public_analytics import queue_event, take_event
 
 from .forms import ContactForm, EMERGENCY_INTERESTS
 
@@ -74,6 +75,14 @@ def contact_view(request):
                 # to the customer; retain the traceback in the server log.
                 logger.exception('Contact notification email could not be sent')
 
+            analytics_event = (
+                'avonmoor_emergency_enquiry' if form.enquiry_interest else
+                'avonmoor_garden_enquiry' if notification_type == 'garden' else
+                'avonmoor_rainwater_enquiry' if notification_type == 'rainwater' else
+                'avonmoor_other_enquiry'
+            )
+            queue_event(request, analytics_event)
+
             # Redirect to the same page with success parameter
             return HttpResponseRedirect(reverse('contact') + '?success=1')
     else:
@@ -88,4 +97,5 @@ def contact_view(request):
 
     success = request.GET.get('success', False)
 
-    return render(request, 'contact.html', {'form': form, 'success': success})
+    analytics_event = take_event(request, 'contact') if success and request.method == 'GET' else ''
+    return render(request, 'contact.html', {'form': form, 'success': success, 'analytics_event': analytics_event})
