@@ -1,0 +1,14 @@
+{% load static %}
+<div id="avonmoor-analytics-consent" data-event="{{ analytics_event|default:'' }}" hidden>
+    <section class="analytics-consent-panel" aria-labelledby="analytics-consent-title" hidden>
+        <h2 id="analytics-consent-title">Your cookie choices</h2>
+        <p>We use optional Google Analytics cookies to understand how visitors find Avonmoor and which services they enquire about. Essential site functions work without them.</p>
+        <div class="analytics-consent-actions">
+            <button type="button" data-consent="deny">Reject analytics</button>
+            <button type="button" data-consent="allow">Accept analytics</button>
+        </div>
+        <a href="{% url 'privacy' %}#analytics-cookies">Cookie and privacy information</a>
+    </section>
+    <button class="analytics-consent-settings" type="button" aria-expanded="false">Cookie settings</button>
+</div>
+<script defer src="{% static 'js/analytics-consent.js' %}"></script>
