@@ -13,6 +13,30 @@ from .models import Contact
 
 
 class ContactPageTests(TestCase):
+    def test_analytics_has_opt_in_controls_and_no_unconditional_tag(self):
+        for path in ('/', '/garden-property-maintenance/', '/contact/', '/privacy/', '/rainwater-calculator/'):
+            response = self.client.get(path)
+            self.assertContains(response, 'Reject analytics')
+            self.assertContains(response, 'Accept analytics')
+            self.assertContains(response, 'Cookie settings')
+            self.assertNotContains(response, 'googletagmanager.com/gtm.js')
+        self.assertIsNotNone(finders.find('js/analytics-consent.js'))
+
+    @patch('contact.views.send_branded_notification')
+    def test_enquiry_event_is_consent_gated_and_one_time(self, notify):
+        data = {'name': 'Test Customer', 'email': 'test@example.com',
+                'phone_number': '', 'postcode': 'TQ10 9AB', 'subject': 'Garden',
+                'message': 'Please quote for maintenance.'}
+        self.client.post('/contact/', data)
+        self.assertNotContains(self.client.get('/contact/?success=1'), 'data-event="avonmoor_garden_enquiry"')
+        self.client.cookies['avonmoor_analytics_v1'] = 'allow'
+        self.client.post('/contact/', data)
+        self.assertContains(self.client.get('/contact/?success=1'), 'data-event="avonmoor_garden_enquiry"')
+        self.assertNotContains(self.client.get('/contact/?success=1'), 'data-event="avonmoor_garden_enquiry"')
+        invalid = dict(data, email='invalid')
+        self.client.post('/contact/', invalid)
+        self.assertNotContains(self.client.get('/contact/?success=1'), 'data-event="avonmoor_garden_enquiry"')
+
     def test_landline_and_spring_booking_banner(self):
         for path in ('/', '/garden-property-maintenance/', '/rainwater-harvesting/', '/emergency-water/', '/contact/'):
             with self.subTest(path=path):
