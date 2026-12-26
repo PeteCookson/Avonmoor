@@ -24,9 +24,15 @@ class ContactPageTests(TestCase):
         self.assertLess(html.index('class="spring-booking-banner"'), html.index('class="service-hero garden-hero"'))
         banner = html.split('class="spring-booking-banner"', 1)[1].split('</aside>', 1)[0]
         banner_text = unescape(re.sub(r'<[^>]+>', '', banner.split('<p>', 1)[1].split('</p>', 1)[0]))
-        self.assertEqual(banner_text, 'Now Booking Spring Garden Tidy-Ups & Regular Maintenance Slots across South Brent (TQ10), Buckfastleigh (TQ11), and Ivybridge (PL21). Call 01364 223349 or enquire online.')
+        self.assertEqual(banner_text, 'Now booking spring garden tidy-ups & regular maintenance slots across South Brent, Buckfastleigh and Ivybridge. Call 01364 223349 or enquire online.')
         self.assertIn('href="tel:+441364223349"', banner)
         self.assertIn('href="/contact/?service=garden"', banner)
+        for path in ('/', '/garden-property-maintenance/'):
+            with self.subTest(marketing_page=path):
+                body = self.client.get(path).content.decode().split('<body', 1)[1]
+                for district in ('TQ10', 'TQ11', 'PL21'):
+                    self.assertNotIn(district, body)
+        self.assertContains(garden, 'South Brent (TQ10), Buckfastleigh (TQ11), and Ivybridge (PL21)')
         self.assertContains(self.client.get('/contact/'), '<p><a href="tel:+441364223349">01364 223349</a></p>', html=True)
 
     def test_public_sitemap_contains_only_public_entry_pages(self):
@@ -154,7 +160,7 @@ class ContactPageTests(TestCase):
         self.assertContains(home, 'How much rainwater is your roof losing?')
         self.assertContains(home, 'href="/rainwater-calculator/"')
         garden = self.client.get('/garden-property-maintenance/')
-        self.assertContains(garden, 'Ugborough, Diptford, Rattery, and Dean Prior')
+        self.assertContains(garden, 'Ugborough, Diptford, Rattery and Dean Prior')
         water = self.client.get('/rainwater-harvesting/')
         self.assertContains(water, 'Where harvested rainwater makes the biggest difference')
         self.assertContains(water, 'Properties on private water supplies')
@@ -187,7 +193,7 @@ class ContactPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Tell us what you need.')
         self.assertNotIn('South Brent', response.content.decode().split('<body', 1)[1])
-        self.assertContains(response, 'css/contact.css?v=20261225-1')
+        self.assertContains(response, 'css/contact.css?v=20261226-1')
         self.assertNotContains(response, '<p class="eyebrow">Avonmoor</p>')
         self.assertContains(
             response,
