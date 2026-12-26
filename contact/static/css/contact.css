@@ -9,7 +9,8 @@
     --ink: #1A303D;
     --ink-soft: #526873;
     --line: #D7DEE1;
-    --garden: #344C3F;
+    --garden: #0E3C37;
+    --garden-lime: #B3D260;
     --font-ui: "Helvetica Neue", Arial, Helvetica, sans-serif;
     --font-display: "DejaVu Serif", Georgia, "Times New Roman", serif;
     --shell: 1200px;
@@ -42,11 +43,13 @@ h3 { margin-bottom: 10px; font-size: 22px; font-weight: 500; line-height: 1.2; }
 .desktop-nav { display: flex; align-items: center; gap: clamp(20px, 3vw, 42px); }
 .desktop-nav a { min-height: 44px; display: inline-flex; align-items: center; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; }
 .desktop-nav a:hover { color: var(--copper-dark); }
-.header-phone { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; color: var(--garden); font-weight: 700; font-size: 15px; text-decoration: none; }
+.header-phone { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; color: var(--garden); font-weight: 500; font-size: 15px; text-decoration: none; }
 .header-phone:hover { text-decoration: underline; }
-.spring-booking-banner { background: var(--garden); color: var(--white); padding: 18px 0; border-bottom: 3px solid var(--copper); }
-.spring-booking-banner p { margin: 0; font-size: clamp(15px, 1.6vw, 18px); text-align: center; }
-.spring-booking-banner a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.spring-booking-banner { background: var(--garden); color: var(--white); padding: 12px 0; border-bottom: 1px solid var(--copper); }
+.spring-booking-banner p { margin: 0; font-size: 14px; font-weight: 400; line-height: 1.6; text-align: center; }
+.spring-booking-banner a { color: var(--garden-lime); font-weight: 400; text-decoration: none; }
+.spring-booking-banner a:hover, .spring-booking-banner a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.spring-booking-banner a[href^="tel:"] { white-space: nowrap; }
 .footer-phone { display: block; margin-bottom: 5px; }
 .mobile-nav { display: none; position: relative; }
 .mobile-nav summary { min-height: 44px; display: inline-flex; align-items: center; padding: 8px 0; cursor: pointer; font-weight: 700; list-style: none; }
@@ -119,6 +122,12 @@ h3 { margin-bottom: 10px; font-size: 22px; font-weight: 500; line-height: 1.2; }
 .water-cta { background: var(--navy); }
 .service-cta-inner { display: flex; align-items: center; justify-content: space-between; gap: 36px; }
 .service-cta h2 { margin: 0; color: var(--white); }
+.garden-service-page .service-cta { padding: clamp(32px, 4vw, 48px) 0; }
+.garden-service-page .service-cta-inner > div { flex: 1 1 0; min-width: 0; max-width: 760px; }
+.garden-service-page .service-cta .eyebrow { color: var(--garden-lime); margin-bottom: 8px; }
+.garden-service-page .service-cta h2 { font-size: clamp(24px, 2.8vw, 32px); font-weight: 400; line-height: 1.2; margin-bottom: 12px; }
+.garden-service-page .service-cta p:last-child { margin: 0; font-size: 16px; font-weight: 400; }
+.garden-service-page .service-cta .button { flex: 0 0 auto; white-space: nowrap; }
 
 .contact-intro { padding: clamp(72px, 10vw, 130px) 0; }
 .contact-intro-grid { display: grid; grid-template-columns: 1.15fr .65fr; gap: clamp(42px, 10vw, 130px); align-items: end; }
@@ -198,6 +207,8 @@ h3 { margin-bottom: 10px; font-size: 22px; font-weight: 500; line-height: 1.2; }
     .process-grid article, .process-grid article:first-child { padding: 28px 0; border-top: 1px solid var(--line); border-left: 0; }
     .process-grid span { margin-bottom: 20px; }
     .service-cta-inner { align-items: flex-start; flex-direction: column; }
+    .garden-service-page .service-cta-inner { gap: 24px; }
+    .garden-service-page .service-cta-inner > div { flex: auto; }
     .field-wide { grid-column: auto; }
     .site-footer-inner { gap: 34px; }
     .footer-links { justify-items: start; }
