@@ -37,6 +37,9 @@
     </script>
     {% endif %}
     {% block extra_head %}{% endblock %}
+    {% if not request.user.is_authenticated %}
+    <link rel="stylesheet" href="{% static 'css/analytics-consent.css' %}">
+    {% endif %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -88,5 +91,8 @@
             </div>
         </div>
     </footer>
+    {% if not request.user.is_authenticated %}
+    {% include 'analytics_consent.html' %}
+    {% endif %}
 </body>
 </html>
