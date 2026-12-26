@@ -13,6 +13,9 @@
     <link rel="icon" type="image/png" sizes="16x16" href="{% static 'img/favicon-16x16.png' %}">
     <link rel="stylesheet" href="{% static 'css/water_survey.css' %}?v=20260902-2">
     <link rel="stylesheet" href="{% static 'css/water_calculator.css' %}?v=20260902-2">
+    {% if not request.user.is_authenticated %}
+    <link rel="stylesheet" href="{% static 'css/analytics-consent.css' %}">
+    {% endif %}
 </head>
 <body class="survey-app calculator-app">
     <header class="app-header calculator-header">
@@ -37,5 +40,8 @@
         <span>South Devon · <a href="mailto:hello@avonmoor.co.uk">hello@avonmoor.co.uk</a> · <a href="{% url 'privacy' %}">Company Information &amp; Privacy</a></span>
     </footer>
     {% block scripts %}{% endblock %}
+    {% if not request.user.is_authenticated %}
+    {% include 'analytics_consent.html' %}
+    {% endif %}
 </body>
 </html>
